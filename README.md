@@ -1,5 +1,83 @@
 # readme-pin
 
-A composite GitHub Action that checks a README pins its own action at the newest or previous release.
+Fail when a README's install pin of its own action is neither of the two newest releases.
 
-Work in progress: the action and its usage reference are not written yet.
+Dependabot moves the `uses:` pins in workflows and never in markdown, so the
+install line a README shows, `uses: <owner>/<name>@<sha> # <tag>`, goes stale
+unnoticed. This action reads that line and compares it with the repository's
+published releases instead of leaving the check to a reviewer's memory.
+
+## Usage
+
+Add one workflow, `.github/workflows/readme-pin.yml`, with one job named
+`readme-pin`, to the repository whose README carries the pin. It runs on the
+runner's `python3` (standard library only) and the runner's `gh`:
+
+```yaml
+name: readme-pin
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: readme-pin-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  readme-pin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Nitjsefnie-Actions/readme-pin@<sha> # <tag>
+        with:
+          action: Nitjsefnie-Actions/<self>
+```
+
+Replace `<sha>` and `<tag>` with a release of this action and `<self>` with the
+repository's own name. The file is the same in every repository except its
+`with:` block. It has no path filter: a required check whose workflow did not
+run is never reported and blocks the pull request.
+
+Add the `readme-pin` job as a required context in the repository's ruleset: a
+new job blocks a merge only once the ruleset names it.
+
+| Input | Default | Effect |
+|---|---|---|
+| `action` | `${{ github.repository }}` | The `owner/name` whose pin the README carries. Set it explicitly, so a fork or a renamed repository still matches its README. An empty value fails the step. |
+| `github-token` | `${{ github.token }}` | The token that reads the repository's releases and commits. |
+
+## What it checks
+
+- `README.md` in the job's workspace (`$GITHUB_WORKSPACE`), read as UTF-8, holds
+  exactly one pin line: a line that, stripped of surrounding whitespace,
+  contains `uses: <action>@`. Zero or several fail the step before any commit
+  is looked up.
+- The pinned SHA is the text after that line's first `@` up to the next space.
+  The comment is everything after that space, stripped.
+- The candidates are the two newest published releases, in the order the API
+  lists them. One page of ten releases is read; drafts and prereleases are
+  dropped, so one never counts as newest, and a third release is never a
+  candidate. No candidate fails the step.
+- Each candidate's tag is resolved to its commit SHA, once per tag in a run.
+  The pin passes only when its SHA is a candidate's: a release tags the main
+  branch's tip after the commit carrying the README merged, so the README can
+  name the newest release only from a later commit, and the previous release is
+  still current.
+- The comment must read `# <tag>` for the release the SHA belongs to, exactly:
+  another tag, a bare `#` and trailing text such as `# v1.2.3 (latest)` fail.
+- A pass prints `README.md pins <tag>` and exits 0. Every failure prints its
+  message on stderr and exits 1, including a `gh api` call that exits nonzero
+  (`cannot read <endpoint>: <gh's stderr>`) or runs past its 60-second limit.
+
+## Development and community
+
+See the [Code of Conduct](CODE_OF_CONDUCT.md).
