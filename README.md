@@ -43,9 +43,10 @@ jobs:
 ```
 
 Replace `<sha>` and `<tag>` with a release of this action and `<self>` with the
-repository's own name. The file is the same in every repository except its
-`with:` block. It has no path filter: a required check whose workflow did not
-run is never reported and blocks the pull request.
+repository's own name. Pin `actions/checkout` at the commit the repository's
+other workflows use. The file is the same in every repository except that
+checkout pin and its `with:` block. It has no path filter: a required check
+whose workflow did not run is never reported and blocks the pull request.
 
 Add the `readme-pin` job as a required context in the repository's ruleset: a
 new job blocks a merge only once the ruleset names it.
@@ -63,7 +64,8 @@ new job blocks a merge only once the ruleset names it.
   is looked up.
 - The pinned SHA is the text after that line's first `@` up to the next space.
   The comment is everything after that space, stripped.
-- The candidates are the two newest published releases, in the order the API
+- The candidates are the two newest published releases of the repository the
+  workflow runs in (`GITHUB_REPOSITORY`), not of `action`, in the order the API
   lists them. One page of ten releases is read; drafts and prereleases are
   dropped, so one never counts as newest, and a third release is never a
   candidate. No candidate fails the step.
