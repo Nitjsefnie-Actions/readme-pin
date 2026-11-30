@@ -109,6 +109,12 @@ jobs:
         # itself and judges the commits this head would add to it.
         uses: Nitjsefnie-Actions/commit-scopes@8de5cf8631e2cbb0069ebf840918c07ff5f05f74 # v1.1.0
 
+      - name: Check this README's install pin with this commit's action
+        # The README carries the pin this action checks for its consumers.
+        uses: $/
+        with:
+          action: Nitjsefnie-Actions/readme-pin
+
       - name: Install actionlint
         # Downloaded and checksum-verified rather than piped from the
         # install script: `curl | bash` would make this job trust whatever
