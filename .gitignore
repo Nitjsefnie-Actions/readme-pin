@@ -49,7 +49,6 @@ scripts/*
 !scripts/ci/
 scripts/ci/*
 !scripts/ci/readme_pin.py
-!scripts/ci/release_dispatch.py
 !scripts/ci/type_ratchet.py
 !tests/
 tests/*
@@ -58,6 +57,5 @@ tests/*
 !tests/test_conftest.py
 !tests/test_readme_pin.py
 !tests/test_readme_pin_entry.py
-!tests/test_release_dispatch.py
 !tests/test_type_ratchet.py
 !tests/test_workflows.py
