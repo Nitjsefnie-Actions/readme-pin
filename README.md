@@ -80,4 +80,4 @@ new job blocks a merge only once the ruleset names it.
 
 ## Development and community
 
-See the [Code of Conduct](CODE_OF_CONDUCT.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
