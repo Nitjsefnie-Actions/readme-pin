@@ -1,0 +1,141 @@
+"""CI audits the action and its commit scopes, and holds every workflow to the invariants."""
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOWS = sorted((ROOT / '.github/workflows').glob('*.yml'))
+
+
+def _load(path):
+    return yaml.load(path.read_text(encoding='utf-8'), Loader=yaml.BaseLoader)
+
+
+def _workflow(name):
+    path = ROOT / '.github/workflows' / name
+    assert path.is_file(), f'missing workflow: {name}'
+    return _load(path)
+
+
+def _named_run(steps, name):
+    runs = [step['run'] for step in steps if step.get('name') == name]
+    assert len(runs) == 1, f'expected exactly one step named {name!r}'
+    return runs[0]
+
+
+def _jobs():
+    assert len(WORKFLOWS) > 10, WORKFLOWS
+    workflows = [(path.name, _load(path)) for path in WORKFLOWS]
+    return [(name, job_id, job, 'permissions' in workflow) for name, workflow in workflows
+            for job_id, job in workflow['jobs'].items()]
+
+
+def _uses():
+    return [(name, step['uses']) for name, _, job, _ in _jobs()
+            for step in job.get('steps', []) if 'uses' in step]
+
+
+def test_workflow_audit_includes_composite_metadata(tmp):
+    del tmp
+    workflow = _workflow('actionlint.yml')
+    assert workflow['permissions'] == {'contents': 'read'}
+    assert workflow['on']['push'] == {'branches': ['main']}
+    steps = workflow['jobs']['actionlint']['steps']
+    # The ported checks follow setup-python directly, on the interpreter it
+    # put on PATH; a stale, mis-scoped head never pays for the installs.
+    setup = next(index for index, step in enumerate(steps)
+                 if step.get('uses', '').startswith('actions/setup-python@'))
+    checks = ['Check no tracked file carries a merge-conflict marker',
+              'Refuse a commit whose scope names a workflow outside the ci type']
+    ported = steps[setup + 1:setup + 3]
+    assert [step.get('name') for step in ported] == checks, 'must follow setup-python directly'
+    assert [set(s) for s in ported] == [{'name', 'run'}, {'name', 'uses'}]
+    marker = ported[0]['run']
+    assert "git grep -nI -E '^(<{7}( |$)|>{7}( |$)|={7}$)' -- ." in marker
+    assert '${{' not in marker
+    assert ported[1]['uses'].split('@')[0] == 'Nitjsefnie-Actions/commit-scopes'
+
+    def _run_of(name):
+        return next(step['run'] for step in steps if step.get('name') == name)
+
+    actionlint_run = _run_of('actionlint')
+    assert ('./actionlint -color .github/workflows/*.yml '
+            '"$RUNNER_TEMP/readme-pin-action-workflow.yml"') in actionlint_run, (
+        'the audit must read the generated wrapper, not only the workflows')
+    assert "python - <<'PYTHON'" in actionlint_run, (
+        'the wrapper is generated in the step, never a committed copy')
+    assert 'zizmor --no-progress action.yml .github/workflows/' in _run_of('zizmor')
+
+
+# The actionlint step derives its lint input from action.yml, never a
+# hand-kept copy: the step's own generation code is executed against the
+# real action.yml and the wrapper it writes is pinned here.
+def test_the_generated_wrapper_mirrors_the_composite_action(tmp):
+    step = _named_run(_workflow('actionlint.yml')['jobs']['actionlint']['steps'],
+                      'actionlint')
+    heredoc = step.split("python - <<'PYTHON'\n", 1)[1].split('\nPYTHON\n', 1)[0]
+    staging = Path(tmp) / 'stage'
+    staging.mkdir()
+    (staging / 'action.yml').write_text(
+        (ROOT / 'action.yml').read_text(encoding='utf-8'), encoding='utf-8')
+    wrapper_dir = Path(tmp) / 'runner-temp'
+    wrapper_dir.mkdir()
+    environment = dict(os.environ)
+    environment['RUNNER_TEMP'] = str(wrapper_dir)
+    subprocess.run([sys.executable, '-c', heredoc], cwd=staging,
+                   env=environment, check=True, capture_output=True, text=True)
+    loader = yaml.BaseLoader
+    action = yaml.load((staging / 'action.yml').read_text(encoding='utf-8'),
+                       Loader=loader)
+    wrapper = yaml.load(
+        (wrapper_dir / 'readme-pin-action-workflow.yml').read_text(encoding='utf-8'),
+        Loader=loader)
+    inputs = {name: {'description': spec['description'], 'type': 'string'}
+              for name, spec in action.get('inputs', {}).items()}
+    assert wrapper['on'] == {'workflow_dispatch': {'inputs': inputs}}
+    assert wrapper['permissions'] == {}
+    assert wrapper['jobs']['action']['runs-on'] == 'ubuntu-latest'
+    assert wrapper['jobs']['action']['steps'] == action['runs']['steps'], (
+        'the wrapper carries the composite steps verbatim so actionlint '
+        'reads the action, not a retyped copy')
+
+
+def test_the_action_and_its_script_are_shipped(tmp):
+    del tmp
+    ignore = (ROOT / '.gitignore').read_text(encoding='utf-8').splitlines()
+    assert ignore[0] == '*'
+    for name in ('action.yml', 'scripts/ci/readme_pin.py', 'tests/test_readme_pin.py'):
+        assert (ROOT / name).is_file(), f'missing: {name}'
+        assert f'!{name}' in ignore, f'{name} must be shipped'
+
+
+def test_every_job_declares_its_token_and_a_timeout(tmp):
+    del tmp
+    for name, job_id, job, workflow_permissions in _jobs():
+        assert workflow_permissions or 'permissions' in job, (
+            f'{name}: job {job_id} inherits the default token')
+        assert job.get('timeout-minutes'), f'{name}: job {job_id} has no timeout-minutes'
+
+
+def test_every_action_is_pinned_by_one_full_commit_sha(tmp):
+    del tmp
+    revisions = {}
+    for name, uses in _uses():
+        match = re.fullmatch(r'([\w.-]+/[\w.-]+)(/[\w./-]+)?@([0-9a-f]{40})', uses)
+        assert match, f'{name}: {uses} is not pinned by a full commit SHA'
+        revisions.setdefault(match[1], set()).add(match[3])
+    for action, shas in revisions.items():
+        assert len(shas) == 1, f'{action} is pinned at {len(shas)} revisions: {sorted(shas)}'
+
+
+def test_no_checkout_keeps_the_job_token(tmp):
+    del tmp
+    checkouts = [(name, step) for name, _, job, _ in _jobs() for step in job.get('steps', [])
+                 if step.get('uses', '').startswith('actions/checkout@')]
+    assert checkouts
+    for name, step in checkouts:
+        assert step.get('with', {}).get('persist-credentials') == 'false', name

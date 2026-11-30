@@ -5,7 +5,9 @@
 !CODE_OF_CONDUCT.md
 !action.yml
 !requirements-test.txt
+!requirements-zizmor.txt
 !requirements-pip-audit.txt
+!requirements-actionlint.txt
 !requirements-lint.txt
 !pyrightconfig.json
 !pyright-baseline.json
@@ -21,6 +23,7 @@
 !.github/ISSUE_TEMPLATE/issue.md
 !.github/workflows/
 .github/workflows/*
+!.github/workflows/actionlint.yml
 !.github/workflows/audit.yml
 !.github/workflows/claim.yml
 !.github/workflows/codeql.yml
@@ -51,3 +54,4 @@ tests/*
 !tests/test_readme_pin.py
 !tests/test_release_dispatch.py
 !tests/test_type_ratchet.py
+!tests/test_workflows.py
