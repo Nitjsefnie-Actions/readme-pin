@@ -5,6 +5,7 @@
 !CODE_OF_CONDUCT.md
 !action.yml
 !requirements-test.txt
+!requirements-pip-audit.txt
 !requirements-lint.txt
 !pyrightconfig.json
 !pyright-baseline.json
@@ -20,6 +21,7 @@
 !.github/ISSUE_TEMPLATE/issue.md
 !.github/workflows/
 .github/workflows/*
+!.github/workflows/audit.yml
 !.github/workflows/claim.yml
 !.github/workflows/codeql.yml
 !.github/workflows/lint.yml
