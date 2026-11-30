@@ -3,7 +3,8 @@
   "cells": {
     "ubuntu-latest / Python 3.15": {
       "tests/test_conftest.py": [
-        11.59
+        11.59,
+        14.75
       ],
       "tests/test_readme_pin.py": [
         0.1
@@ -50,7 +51,8 @@
         0.09
       ],
       "tests/test_readme_pin_entry.py": [
-        6.09
+        6.09,
+        3.39
       ],
       "tests/test_release_dispatch.py": [
         0.96
@@ -110,7 +112,8 @@
         0.17
       ],
       "tests/test_readme_pin_entry.py": [
-        6.44
+        6.44,
+        4.52
       ],
       "tests/test_release_dispatch.py": [
         2.25
