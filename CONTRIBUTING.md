@@ -38,12 +38,15 @@ python -m pytest -n auto tests/
 python -m ruff check --select E9,F63,F7,F82 .
 git ls-files "*.py" | xargs python -m pycodestyle
 git ls-files "*.py" | xargs pylint --rcfile=.pylintrc
-pyright --outputjson > /tmp/pyright-report.json
-python scripts/ci/type_ratchet.py /tmp/pyright-report.json
 actionlint -color .github/workflows/*.yml
 zizmor --no-progress action.yml .github/workflows/
 git diff --check
 ```
+
+The type ratchet runs locally with the commands in the Local use section of
+[type-ratchet's README](https://github.com/Nitjsefnie-Actions/type-ratchet#local-use):
+they fetch its `type_ratchet.py` at the commit `types.yml` pins and feed it
+pyright's report.
 
 pytest runs every `tests/test_*.py` module; `tests/conftest.py` gives each test
 its private `tmp` directory and fails the run on a module that collects no test

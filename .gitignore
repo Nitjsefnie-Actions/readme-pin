@@ -36,7 +36,6 @@
 !.github/workflows/lint.yml
 !.github/workflows/pin-guard.yml
 !.github/workflows/pr-gate.yml
-!.github/workflows/ratchet-push.yml
 !.github/workflows/release-dispatch.yml
 !.github/workflows/scorecard.yml
 !.github/workflows/secrets.yml
@@ -49,13 +48,10 @@ scripts/*
 !scripts/ci/
 scripts/ci/*
 !scripts/ci/readme_pin.py
-!scripts/ci/type_ratchet.py
 !tests/
 tests/*
-!tests/_util.py
 !tests/conftest.py
 !tests/test_conftest.py
 !tests/test_readme_pin.py
 !tests/test_readme_pin_entry.py
-!tests/test_type_ratchet.py
 !tests/test_workflows.py
