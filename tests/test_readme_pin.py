@@ -373,6 +373,15 @@ def test_gh_is_called_with_the_api_endpoint_and_a_60_second_timeout(monkeypatch)
     assert options['timeout'] == 60 and options['capture_output'] and options['text']
 
 
+def test_a_gh_that_exits_nonzero_is_a_refusal_carrying_its_stripped_stderr(monkeypatch):
+    module = _load()
+    _gh_spy(monkeypatch, module, lambda command: subprocess.CompletedProcess(
+        command, 1, stdout='', stderr=' gh: HTTP 404\n'))
+    with pytest.raises(SystemExit) as stopped:
+        module._gh('repos/o/r/commits/v1')
+    assert str(stopped.value) == 'cannot read repos/o/r/commits/v1: gh: HTTP 404'
+
+
 def test_a_gh_that_hangs_or_is_missing_is_a_refusal_naming_the_endpoint(monkeypatch, tmp_path):
     module = _load()
 
