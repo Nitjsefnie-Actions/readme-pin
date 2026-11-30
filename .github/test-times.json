@@ -1,0 +1,22 @@
+{
+  "schema_version": 2,
+  "cells": {
+    "ubuntu-latest / Python 3.15": {
+      "tests/test_conftest.py": [
+        11.59
+      ],
+      "tests/test_readme_pin.py": [
+        6.87
+      ],
+      "tests/test_release_dispatch.py": [
+        1.65
+      ],
+      "tests/test_type_ratchet.py": [
+        1.32
+      ],
+      "tests/test_workflows.py": [
+        0.9
+      ]
+    }
+  }
+}
