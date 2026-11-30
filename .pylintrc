@@ -15,10 +15,6 @@
 # longer list from another project would read as an audit trail while
 # suppressing nothing here; no entry below is dead.
 
-[MASTER]
-# The suites import `scripts.ci` from the repository root, as pytest runs them.
-init-hook=import sys; sys.path.insert(0, '.')
-
 [MESSAGES CONTROL]
 # subprocess-run-check — the suites inspect returncode themselves and
 #   print their own failure diagnostics; check=True would raise before
