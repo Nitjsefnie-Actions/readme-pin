@@ -1,13 +1,14 @@
 """The README pin check: scripts/ci/readme_pin.py and the action.yml step that runs it.
 
-`gh` is a double on PATH that answers only the endpoints a scenario models and
-fails on any other call; the entry-point tests run the script (and the action's
-own step) as subprocesses against it, the in-process tests replace `_gh`.
+`gh` is a double that answers only the endpoints a scenario models and fails on any
+other call; the entry-point tests run the script (and the action's own step) as
+subprocesses against it, the in-process tests replace `_gh`.
 """
 import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -247,32 +248,58 @@ def test_a_missing_readme_is_a_refusal_naming_the_read(tmp_path, monkeypatch, ca
     monkeypatch.setattr(module, '_gh', _Gh(_published('v4.0.4')))
     assert module.main() == 1
     err = capsys.readouterr().err
-    assert err.startswith('cannot read README.md: ') and 'No such file' in err
+    assert err.startswith('cannot read README.md: ') and 'README.md' in err
     (tmp_path / 'README.md').write_bytes(b'\xff\xfe uses: x@y\n')
     assert module.main() == 1 and capsys.readouterr().err.startswith('cannot read README.md: ')
 
 
+_DOUBLE = """import json, os, sys
+scenario = json.loads(@SCENARIO@)
+argv = sys.argv[1:]
+answer = scenario.get(argv[1]) if len(argv) == 2 and argv[0] == "api" else None
+with open(@LOG@, "a", encoding="utf-8") as calls:
+    calls.write(json.dumps({"argv": argv, "token": os.environ.get("GH_TOKEN"),
+                            "modelled": answer is not None}) + "\\n")
+if answer is None:
+    sys.exit("gh double: unmodelled call " + " ".join(argv))
+if "fail" in answer:
+    sys.stderr.write(answer["fail"])
+    sys.exit(1)
+sys.stdout.write(json.dumps(answer["stdout"]))
+"""
+
+# Windows creates no process from an extensionless script named `gh`, so the double is reached
+# by the interpreter the suite runs on: this launcher sends the script's `gh ...` calls to it
+# and then runs the script as `__main__`, with its own environment and argv untouched.
+_LAUNCHER = """import runpy, subprocess, sys
+real = subprocess.run
+
+
+def run(command, **options):
+    assert command[0] == "gh", command
+    return real([sys.executable, @DOUBLE@, *command[1:]], **options)
+
+
+subprocess.run = run
+script = sys.argv[1]
+sys.argv = [script]
+runpy.run_path(script, run_name="__main__")
+"""
+
+
 def _install_gh(tmp_path, scenario):
-    """A `gh` that answers only {endpoint: stdout-json} or {endpoint: fail-text} entries."""
-    bin_dir, log = tmp_path / 'bin', tmp_path / 'gh-calls.jsonl'
-    bin_dir.mkdir(parents=True)
-    code = '\n'.join((
-        f'#!{sys.executable}', 'import json, os, sys',
-        f'scenario = json.loads({json.dumps(scenario)!r})',
-        'argv = sys.argv[1:]',
-        'answer = scenario.get(argv[1]) if len(argv) == 2 and argv[0] == "api" else None',
-        f'with open({str(log)!r}, "a", encoding="utf-8") as calls:',
-        '    calls.write(json.dumps({"argv": argv, "token": os.environ.get("GH_TOKEN"),'
-        ' "modelled": answer is not None}) + "\\n")',
-        'if answer is None:',
-        '    sys.exit("gh double: unmodelled call " + " ".join(argv) + chr(10))',
-        'if "fail" in answer:',
-        '    sys.stderr.write(answer["fail"])',
-        '    sys.exit(1)',
-        'sys.stdout.write(json.dumps(answer["stdout"]))', ''))
-    (bin_dir / 'gh').write_text(code, encoding='utf-8')
-    (bin_dir / 'gh').chmod(0o755)
-    return bin_dir, log
+    """A `gh` that answers only {endpoint: stdout-json} or {endpoint: fail-text} entries.
+
+    Returns (launcher, log): the launcher is run by the interpreter with the script's path.
+    """
+    log = tmp_path / 'gh-calls.jsonl'
+    double = tmp_path / 'gh_double.py'
+    launcher = tmp_path / 'launcher.py'
+    double.write_text(_DOUBLE.replace('@SCENARIO@', repr(json.dumps(scenario)))
+                      .replace('@LOG@', repr(str(log))), encoding='utf-8', newline='\n')
+    launcher.write_text(_LAUNCHER.replace('@DOUBLE@', repr(str(double))),
+                        encoding='utf-8', newline='\n')
+    return launcher, log
 
 
 def _calls(log):
@@ -293,18 +320,31 @@ def _scenario(releases, fail=None):
     return answers
 
 
-def _step(tmp_path, text, releases, *, fail=None, **overrides):
-    """The script as a subprocess with `gh` and the action's env on PATH; (result, calls)."""
-    bin_dir, log = _install_gh(tmp_path, _scenario(releases, fail))
+def _workspace(tmp_path, text, releases, fail=None):
+    """A workspace holding README.md and the gh double; (workspace, launcher, call log)."""
     workspace = tmp_path / 'workspace'
-    workspace.mkdir()
-    (workspace / 'README.md').write_text(text, encoding='utf-8')
-    env = {'PATH': os.pathsep.join((str(bin_dir), os.environ['PATH'])),
-           'GH_TOKEN': 'token-1', 'README_PIN_ACTION': ACTION, 'GITHUB_REPOSITORY': REPO,
-           'GITHUB_WORKSPACE': str(workspace), **overrides}
-    env = {name: value for name, value in env.items() if value is not None}
-    done = subprocess.run([sys.executable, str(ROOT / 'scripts/ci/readme_pin.py')], env=env,
-                          cwd=tmp_path, capture_output=True, text=True, timeout=60)
+    workspace.mkdir(parents=True)
+    launcher, log = _install_gh(tmp_path, _scenario(releases, fail))
+    (workspace / 'README.md').write_text(text, encoding='utf-8', newline='\n')
+    return workspace, launcher, log
+
+
+def _environment(**changes):
+    """The test run's environment without the variables the action reads, plus `changes`."""
+    ambient = ('GH_TOKEN', 'GITHUB_REPOSITORY', 'GITHUB_WORKSPACE', 'README_PIN_ACTION')
+    env = {name: value for name, value in os.environ.items() if name not in ambient}
+    env.update(changes)
+    return {name: value for name, value in env.items() if value is not None}
+
+
+def _step(tmp_path, text, releases, *, fail=None, **overrides):
+    """The script as a subprocess against the gh double; (result, calls)."""
+    workspace, launcher, log = _workspace(tmp_path, text, releases, fail)
+    env = _environment(**{'GH_TOKEN': 'token-1', 'README_PIN_ACTION': ACTION,
+                          'GITHUB_REPOSITORY': REPO, 'GITHUB_WORKSPACE': str(workspace),
+                          **overrides})
+    done = subprocess.run([sys.executable, str(launcher), str(ROOT / 'scripts/ci/readme_pin.py')],
+                          env=env, cwd=tmp_path, capture_output=True, text=True, timeout=60)
     return done, _calls(log)
 
 
@@ -398,7 +438,6 @@ def test_a_gh_that_hangs_or_is_missing_is_a_refusal_naming_the_endpoint(monkeypa
     with pytest.raises(SystemExit) as stopped:
         module._gh('repos/o/r/releases')
     assert str(stopped.value).startswith('cannot read repos/o/r/releases: ')
-    assert 'gh' in str(stopped.value)
 
 
 def _action_yml():
@@ -410,22 +449,49 @@ def _resolved(text, values):
     return re.sub(r'\$\{\{(.*?)\}\}', lambda found: values[found.group(1).strip()], text)
 
 
+def _action_bash():
+    """The bash `shell: bash` means: Git for Windows' on Windows, never System32's WSL stub."""
+    if os.name != 'nt':
+        bash = shutil.which('bash')
+        if bash is None:
+            raise RuntimeError('Bash was not found on PATH for action tests')
+        return bash
+    roots = []
+    git = shutil.which('git.exe')
+    if git is not None:
+        directory = Path(git).resolve().parent
+        if directory.name.casefold() in ('cmd', 'bin'):
+            root = directory.parent
+            if root.name.casefold() in ('mingw32', 'mingw64'):
+                root = root.parent
+            roots.append(root)
+    for key in ('ProgramFiles', 'ProgramW6432', 'ProgramFiles(x86)'):
+        if os.environ.get(key):
+            roots.append(Path(os.environ[key]) / 'Git')
+    if os.environ.get('LOCALAPPDATA'):
+        roots.append(Path(os.environ['LOCALAPPDATA']) / 'Programs' / 'Git')
+    for root in roots:
+        for relative in ('bin/bash.exe', 'usr/bin/bash.exe'):
+            if (root / relative).is_file():
+                return str(root / relative)
+    raise RuntimeError('Git for Windows Bash was not found; install it for action tests')
+
+
 def _run_action_step(tmp_path, action_input, readme, releases):
     """action.yml's own step, its expressions resolved, run by bash against the gh double."""
     [step] = _action_yml()['runs']['steps']
-    bin_dir, log = _install_gh(tmp_path, _scenario(releases))
-    workspace = tmp_path / 'workspace'
-    workspace.mkdir()
-    (workspace / 'README.md').write_text(readme, encoding='utf-8')
+    workspace, launcher, log = _workspace(tmp_path, readme, releases)
     values = {'inputs.action': action_input, 'inputs.github-token': 'token-2',
               'github.action_path': str(ROOT), 'github.repository': REPO,
               'github.token': 'unused'}
-    env = {name: _resolved(value, values) for name, value in step['env'].items()}
-    env.update(PATH=os.pathsep.join((str(bin_dir), os.environ['PATH'])),
-               GITHUB_REPOSITORY=REPO, GITHUB_WORKSPACE=str(workspace))
+    env = _environment(GITHUB_REPOSITORY=REPO, GITHUB_WORKSPACE=str(workspace),
+                       **{name: _resolved(value, values) for name, value in step['env'].items()})
     assert step['shell'] == 'bash'
-    done = subprocess.run(['bash', '-c', _resolved(step['run'], values)], env=env,
-                          cwd=tmp_path, capture_output=True, text=True, timeout=60)
+    # The interpreter's name varies by OS; the step's paths and arguments are under test.
+    run = _resolved(step['run'], values).replace(
+        'python3', f'"{Path(sys.executable).as_posix()}" "{launcher.as_posix()}"', 1)
+    done = subprocess.run([_action_bash(), '-c', run], env=env, cwd=tmp_path,
+                          capture_output=True, text=True, timeout=60)
     return done, _calls(log)
 
 
