@@ -22,6 +22,7 @@
 !.github/workflows/claim.yml
 !.github/workflows/lint.yml
 !.github/workflows/pr-gate.yml
+!.github/workflows/ratchet-push.yml
 !.github/workflows/test-ratchet-comment.yml
 !.github/workflows/tests.yml
 !.github/workflows/types.yml
