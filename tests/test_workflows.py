@@ -36,7 +36,7 @@ def _jobs():
 
 def _uses():
     return [(name, step['uses']) for name, _, job, _ in _jobs()
-            for step in job.get('steps', []) if 'uses' in step]
+            for step in job.get('steps', []) if step.get('uses', '$/') != '$/']
 
 
 def test_workflow_audit_includes_composite_metadata(tmp):
