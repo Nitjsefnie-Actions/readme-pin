@@ -247,10 +247,14 @@ def test_a_missing_readme_is_a_refusal_naming_the_read(tmp_path, monkeypatch, ca
     monkeypatch.setenv('GITHUB_WORKSPACE', str(tmp_path))
     monkeypatch.setattr(module, '_gh', _Gh(_published('v4.0.4')))
     assert module.main() == 1
-    err = capsys.readouterr().err
-    assert err.startswith('cannot read README.md: ') and 'README.md' in err
+    with pytest.raises(OSError) as missing:
+        (tmp_path / 'README.md').read_text(encoding='utf-8')
+    assert capsys.readouterr().err == f'cannot read README.md: {missing.value}\n'
     (tmp_path / 'README.md').write_bytes(b'\xff\xfe uses: x@y\n')
-    assert module.main() == 1 and capsys.readouterr().err.startswith('cannot read README.md: ')
+    with pytest.raises(UnicodeDecodeError) as undecodable:
+        (tmp_path / 'README.md').read_text(encoding='utf-8')
+    assert module.main() == 1
+    assert capsys.readouterr().err == f'cannot read README.md: {undecodable.value}\n'
 
 
 _DOUBLE = """import json, os, sys
