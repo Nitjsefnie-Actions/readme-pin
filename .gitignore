@@ -23,4 +23,6 @@ scripts/ci/*
 !scripts/ci/readme_pin.py
 !tests/
 tests/*
+!tests/conftest.py
+!tests/test_conftest.py
 !tests/test_readme_pin.py
