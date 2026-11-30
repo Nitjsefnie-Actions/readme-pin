@@ -3,6 +3,8 @@
 !LICENSE
 !README.md
 !CODE_OF_CONDUCT.md
+!action.yml
+!requirements-test.txt
 !.github/
 .github/*
 !.github/PULL_REQUEST_TEMPLATE.md
@@ -14,3 +16,11 @@
 .github/workflows/*
 !.github/workflows/claim.yml
 !.github/workflows/pr-gate.yml
+!scripts/
+scripts/*
+!scripts/ci/
+scripts/ci/*
+!scripts/ci/readme_pin.py
+!tests/
+tests/*
+!tests/test_readme_pin.py
