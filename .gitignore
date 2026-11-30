@@ -25,6 +25,7 @@
 !.github/workflows/claim.yml
 !.github/workflows/codeql.yml
 !.github/workflows/lint.yml
+!.github/workflows/pin-guard.yml
 !.github/workflows/pr-gate.yml
 !.github/workflows/ratchet-push.yml
 !.github/workflows/scorecard.yml
