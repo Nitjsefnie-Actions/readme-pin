@@ -31,16 +31,8 @@
     451,
     2556
   ],
-  ".github/workflows/types.yml": [
-    1345,
-    3007
-  ],
   "scripts/ci/readme_pin.py": [
     488,
     2540
-  ],
-  "scripts/ci/type_ratchet.py": [
-    1312,
-    4224
   ]
 }
