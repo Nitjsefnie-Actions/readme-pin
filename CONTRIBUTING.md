@@ -26,11 +26,10 @@ are development tools only; runtime modules must stay standard-library-only.
 
 A `require-ci-aggregate` ruleset on `main` requires each CI context by name, as
 claim's, pr-gate's and commit-scopes' do, so `tests.yml` has no aggregate job;
-no shell file is tracked, so there is no shellcheck job. The repository owner
-applies that ruleset; until then no status check is required on `main`. Its
-contexts are `actionlint`, `lint`, `types`, `gitleaks`, `comment-share`,
-`size-baseline`, `gate`, `plan`, `report` and the twelve
-`test (<os>, <python>, <shard>)` legs of `tests.yml`.
+no shell file is tracked, so there is no shellcheck job. Its contexts are
+`actionlint`, `lint`, `types`, `gitleaks`, `comment-share`, `size-baseline`,
+`gate`, `plan`, `report` and the twelve `test (<os>, <python>, <shard>)` legs
+of `tests.yml`.
 
 Run these from the repository root with the virtual environment active:
 
