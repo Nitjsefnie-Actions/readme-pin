@@ -57,6 +57,7 @@ tests/*
 !tests/conftest.py
 !tests/test_conftest.py
 !tests/test_readme_pin.py
+!tests/test_readme_pin_entry.py
 !tests/test_release_dispatch.py
 !tests/test_type_ratchet.py
 !tests/test_workflows.py
