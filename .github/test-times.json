@@ -6,7 +6,10 @@
         11.59
       ],
       "tests/test_readme_pin.py": [
-        6.87
+        0.1
+      ],
+      "tests/test_readme_pin_entry.py": [
+        6.27
       ],
       "tests/test_release_dispatch.py": [
         1.65
