@@ -1,0 +1,20 @@
+name: README pin
+description: Fail when a README's install pin of its own action is neither of the two newest releases.
+author: Nitjsefnie
+inputs:
+  action:
+    description: The owner/name whose `uses:` pin README.md carries; defaults to the repository the workflow runs in.
+    default: ${{ github.repository }}
+  github-token:
+    description: The token that reads the repository's releases and commits.
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - name: Check the README install pin is the newest release or the one before it
+      shell: bash
+      env:
+        README_PIN_ACTION_PATH: ${{ github.action_path }}
+        README_PIN_ACTION: ${{ inputs.action }}
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: python3 "$README_PIN_ACTION_PATH/scripts/ci/readme_pin.py"
