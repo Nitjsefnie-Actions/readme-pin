@@ -21,9 +21,11 @@
 !.github/workflows/
 .github/workflows/*
 !.github/workflows/claim.yml
+!.github/workflows/codeql.yml
 !.github/workflows/lint.yml
 !.github/workflows/pr-gate.yml
 !.github/workflows/ratchet-push.yml
+!.github/workflows/scorecard.yml
 !.github/workflows/secrets.yml
 !.github/workflows/test-ratchet-comment.yml
 !.github/workflows/tests.yml
