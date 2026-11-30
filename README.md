@@ -37,16 +37,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: Nitjsefnie-Actions/readme-pin@<sha> # <tag>
+      - uses: Nitjsefnie-Actions/readme-pin@b638fc258aeaf6cb8cbdaa5e528dcba7ea95501a # v1.0.0
         with:
           action: Nitjsefnie-Actions/<self>
 ```
 
-Replace `<sha>` and `<tag>` with a release of this action and `<self>` with the
-repository's own name. Pin `actions/checkout` at the commit the repository's
-other workflows use. The file is the same in every repository except that
-checkout pin and its `with:` block. It has no path filter: a required check
-whose workflow did not run is never reported and blocks the pull request.
+Replace `<self>` with the repository's own name. The readme-pin line names a
+release of this action; this repository runs the action on its own README, so
+its CI fails once that line falls behind the two newest releases. Pin
+`actions/checkout` at the commit the repository's other workflows use. The file
+is the same in every repository except that checkout pin and its `with:` block.
+It has no path filter: a required check whose workflow did not run is never
+reported and blocks the pull request.
 
 Add the `readme-pin` job as a required context in the repository's ruleset: a
 new job blocks a merge only once the ruleset names it.
