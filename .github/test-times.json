@@ -20,7 +20,8 @@
     },
     "macos-latest / Python 3.14": {
       "tests/test_conftest.py": [
-        9.17
+        9.17,
+        4.51
       ],
       "tests/test_readme_pin.py": [
         0.07
@@ -42,7 +43,8 @@
       ],
       "tests/test_readme_pin_entry.py": [
         6.09,
-        3.39
+        3.39,
+        2.21
       ],
       "tests/test_workflows.py": [
         0.29
@@ -50,7 +52,8 @@
     },
     "ubuntu-latest / Python 3.14": {
       "tests/test_conftest.py": [
-        11.34
+        11.34,
+        15.58
       ],
       "tests/test_readme_pin.py": [
         0.06
