@@ -88,9 +88,9 @@ new job blocks a merge only once the ruleset names it.
   `attempt <n> of 3 to read <endpoint> failed (<cause>); retrying in <s> s` on
   stderr, the cause being `HTTP <status>` or `timed out after 20 s`.
 - A run makes at most three calls (the releases, then two tags), so their worst
-  case, pauses included, is 225 seconds: a job with `timeout-minutes: 5` ends
-  with the action's verdict whenever its set-up and checkout take under 75
-  seconds.
+  case, pauses included, is about 225 seconds: a job with `timeout-minutes: 5`
+  ends with the action's verdict whenever its set-up and checkout take under
+  about 75 seconds.
 
 ## Development and community
 
