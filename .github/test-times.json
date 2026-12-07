@@ -29,7 +29,8 @@
       ],
       "tests/test_readme_pin_entry.py": [
         3.41,
-        5.76
+        5.76,
+        2.02
       ],
       "tests/test_workflows.py": [
         0.29
