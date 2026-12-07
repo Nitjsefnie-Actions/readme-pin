@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 
@@ -43,15 +45,29 @@ def verdict(text, action, releases, resolve):
     return True, f'README.md pins {accepted}'
 
 
+RETRY_DELAYS = (5, 10)  # seconds before attempts 2 and 3
+TRANSIENT = re.compile(r'HTTP (5\d\d|429)')  # gh prints `HTTP <status>`, bare or after a message
+
+
 def _gh(endpoint):
-    try:
-        done = subprocess.run(['gh', 'api', endpoint], capture_output=True, text=True,
-                              timeout=60)
-    except (OSError, subprocess.TimeoutExpired) as error:
-        raise SystemExit(f'cannot read {endpoint}: {error}') from error
-    if done.returncode != 0:
-        raise SystemExit(f'cannot read {endpoint}: {done.stderr.strip()}')
-    return json.loads(done.stdout)
+    for attempt, delay in enumerate((*RETRY_DELAYS, None), start=1):
+        try:
+            done = subprocess.run(['gh', 'api', endpoint], capture_output=True, text=True,
+                                  timeout=60)
+        except subprocess.TimeoutExpired as error:
+            problem = str(error)
+        except OSError as error:
+            problem, delay = str(error), None
+        else:
+            if done.returncode == 0:
+                return json.loads(done.stdout)
+            problem = done.stderr.strip()
+            delay = delay if TRANSIENT.search(problem) else None
+        if delay is None:
+            tried = f' ({attempt} attempts)' if attempt > 1 else ''
+            raise SystemExit(f'cannot read {endpoint}: {problem}{tried}')
+        time.sleep(delay)
+    raise AssertionError('unreachable: the last attempt has no delay')
 
 
 def main():
