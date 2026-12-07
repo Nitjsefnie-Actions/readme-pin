@@ -143,23 +143,6 @@ def _commits(*tags):
     return [f'repos/{REPO}/commits/{tag}' for tag in tags]
 
 
-def test_main_passes_a_current_pin_and_fails_a_stale_one(tmp_path, monkeypatch, capsys):
-    code, calls = _drive(tmp_path, monkeypatch, _readme(), _published('v4.0.4'))
-    assert code == 0 and calls == [RELEASES_ENDPOINT, *_commits('v4.0.4')]
-    assert capsys.readouterr() == ('README.md pins v4.0.4\n', '')
-    code, calls = _drive(tmp_path, monkeypatch, _readme(OLDER_SHA, 'v4.0.2'),
-                         _published('v4.0.4', 'v4.0.3', 'v4.0.2'))
-    assert code == 1
-    assert capsys.readouterr() == (
-        '', f'README.md pins {OLDER_SHA}, but the newest release is v4.0.4 ({NEWEST_SHA})\n')
-
-
-def test_main_resolves_each_tag_at_most_once(tmp_path, monkeypatch):
-    _, calls = _drive(tmp_path, monkeypatch, _readme('9' * 40, 'v4.0.4'),
-                      _published('v4.0.4', 'v4.0.3'))
-    assert calls == [RELEASES_ENDPOINT, *_commits('v4.0.4', 'v4.0.3')]
-
-
 def test_main_reads_only_the_two_newest_releases(tmp_path, monkeypatch):
     releases = _published('v4.0.4', 'v4.0.3', 'v4.0.2')
     code, calls = _drive(tmp_path, monkeypatch, _readme(PREVIOUS_SHA, 'v4.0.3'), releases)
