@@ -32,7 +32,7 @@ concurrency:
 jobs:
   readme-pin:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,7 +81,7 @@ new job blocks a merge only once the ruleset names it.
 - A pass prints `README.md pins <tag>` and exits 0. Every failure prints its
   message on stderr and exits 1, including a `gh api` call that exits nonzero
   (`cannot read <endpoint>: <gh's stderr>`) or runs past its 60-second limit.
-  A call answered with an HTTP 5xx or 429 status, or one past that limit, is
+  A call gh reports as HTTP 5xx or 429, or one past that limit, is
   made up to three times, 5 and then 10 seconds apart, and a failure after a
   retry ends its message with `(<n> attempts)`. Any other status and a missing
   `gh` fail at once.
