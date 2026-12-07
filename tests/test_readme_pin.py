@@ -173,21 +173,15 @@ def test_main_takes_the_api_order_not_a_version_order(tmp_path, monkeypatch):
     assert code == 0 and calls == [RELEASES_ENDPOINT, *_commits('v4.0.2')]
 
 
-def test_main_refuses_without_a_repository_and_reads_nothing(tmp_path, monkeypatch, capsys):
-    code, calls = _drive(tmp_path, monkeypatch, _readme(), _published('v4.0.4'),
-                         repository=None)
-    assert code == 1 and calls == []
-    assert capsys.readouterr() == ('', 'GITHUB_REPOSITORY is unset\n')
-    code, calls = _drive(tmp_path, monkeypatch, _readme(), _published('v4.0.4'), repository='')
-    assert code == 1 and calls == []
-
-
-def test_main_refuses_an_empty_action_and_reads_nothing(tmp_path, monkeypatch, capsys):
-    for action in (None, ''):
-        code, calls = _drive(tmp_path, monkeypatch, _readme(), _published('v4.0.4'),
-                             action=action)
-        assert code == 1 and calls == []
-        assert capsys.readouterr() == ('', 'the action input is empty\n')
+def test_main_refuses_an_empty_action_or_repository_and_reads_nothing(
+        tmp_path, monkeypatch, capsys):
+    for empty, why in (('action', 'the action input is empty'),
+                       ('repository', 'GITHUB_REPOSITORY is unset')):
+        for value in (None, ''):
+            code, calls = _drive(tmp_path, monkeypatch, _readme(), _published('v4.0.4'),
+                                 **{empty: value})
+            assert code == 1 and calls == []
+            assert capsys.readouterr() == ('', f'{why}\n')
 
 
 def test_the_action_input_reaches_the_matcher(tmp_path, monkeypatch, capsys):
