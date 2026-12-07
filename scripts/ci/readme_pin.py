@@ -45,6 +45,7 @@ def verdict(text, action, releases, resolve):
     return True, f'README.md pins {accepted}'
 
 
+TIMEOUT = 20  # seconds per attempt: 3 calls * (3 * 20 + 15) = 225 s a run
 RETRY_DELAYS = (5, 10)  # seconds before attempts 2 and 3
 TRANSIENT = re.compile(r'HTTP (5\d\d|429)')  # gh prints `HTTP <status>`, bare or after a message
 
@@ -53,19 +54,22 @@ def _gh(endpoint):
     for attempt, delay in enumerate((*RETRY_DELAYS, None), start=1):
         try:
             done = subprocess.run(['gh', 'api', endpoint], capture_output=True, text=True,
-                                  timeout=60)
+                                  timeout=TIMEOUT)
         except subprocess.TimeoutExpired as error:
-            problem = str(error)
+            problem, cause = str(error), f'timed out after {error.timeout} s'
         except OSError as error:
-            problem, delay = str(error), None
+            problem, cause = str(error), None
         else:
             if done.returncode == 0:
                 return json.loads(done.stdout)
             problem = done.stderr.strip()
-            delay = delay if TRANSIENT.search(problem) else None
-        if delay is None:
+            status = TRANSIENT.search(problem)
+            cause = status.group(0) if status else None
+        if delay is None or cause is None:
             tried = f' ({attempt} attempts)' if attempt > 1 else ''
             raise SystemExit(f'cannot read {endpoint}: {problem}{tried}')
+        print(f'attempt {attempt} of {len(RETRY_DELAYS) + 1} to read {endpoint} failed ({cause}); '
+              f'retrying in {delay} s', file=sys.stderr)
         time.sleep(delay)
     raise AssertionError('unreachable: the last attempt has no delay')
 

@@ -4,6 +4,7 @@ These tests replace `_gh` or spy on `subprocess.run`; test_readme_pin_entry.py r
 script and the action's own step as subprocesses against a `gh` double.
 """
 import importlib.util
+import json
 import subprocess
 from pathlib import Path
 
@@ -239,46 +240,37 @@ def _gh_spy(monkeypatch, module, behaviour):
 
     def run(command, **options):
         seen.append((command, options))
-        return behaviour(command)
+        return behaviour(command, options)
 
     monkeypatch.setattr(module.subprocess, 'run', run)
     monkeypatch.setattr(module.time, 'sleep', slept.append)
     return seen, slept
 
 
-def test_gh_is_called_with_the_api_endpoint_and_a_60_second_timeout(monkeypatch):
-    module = _load()
-    seen, slept = _gh_spy(monkeypatch, module, lambda command: subprocess.CompletedProcess(
-        command, 0, stdout='{"sha": "abc"}', stderr=''))
-    assert module._gh('repos/o/r/commits/v1') == {'sha': 'abc'}
-    assert len(seen) == 1 and slept == []
-    command, options = seen[0]
-    assert command == ['gh', 'api', 'repos/o/r/commits/v1']
-    assert options['timeout'] == 60 and options['capture_output'] and options['text']
-
-
 HANG, OK, BAD_GATEWAY = None, (0, '{"sha": "abc"}'), (1, 'gh: Server Error (HTTP 502)\n')
-TIMED_OUT = "Command '['gh', 'api', 'repos/o/r/commits/v1']' timed out after 60 seconds"
+TIMED_OUT = "Command '['gh', 'api', 'repos/o/r/commits/v1']' timed out after 20 seconds"
+LATE = 'timed out after 20 s'
 
 
-@pytest.mark.parametrize('answers, slept, error', [
-    ([BAD_GATEWAY, OK], [5], None),
-    ([(1, 'gh: API rate limit exceeded (HTTP 429)'), HANG, OK], [5, 10], None),
-    ([(1, 'gh: Server Error (HTTP 500)'), (1, 'gh: HTTP 503'), (1, ' gh: HTTP 504\n')], [5, 10],
-     'gh: HTTP 504 (3 attempts)'),
-    ([HANG] * 3, [5, 10], f'{TIMED_OUT} (3 attempts)'),
-    ([BAD_GATEWAY, (1, 'gh: Not Found (HTTP 404)')], [5], 'gh: Not Found (HTTP 404) (2 attempts)'),
+@pytest.mark.parametrize('answers, retried, error', [
+    ([BAD_GATEWAY, OK], ['HTTP 502'], None),
+    ([(1, 'gh: API rate limit exceeded (HTTP 429)'), HANG, OK], ['HTTP 429', LATE], None),
+    ([(1, 'gh: Server Error (HTTP 500)'), (1, 'gh: HTTP 503'), (1, ' gh: HTTP 504\n')],
+     ['HTTP 500', 'HTTP 503'], 'gh: HTTP 504 (3 attempts)'),
+    ([HANG] * 3, [LATE, LATE], f'{TIMED_OUT} (3 attempts)'),
+    ([BAD_GATEWAY, (1, 'gh: Not Found (HTTP 404)')], ['HTTP 502'],
+     'gh: Not Found (HTTP 404) (2 attempts)'),
     ([(1, ' gh: No commit found for SHA: v1.500.0 (HTTP 422)\n')], [],
      'gh: No commit found for SHA: v1.500.0 (HTTP 422)'),
     ([(1, 'gh: Not Found (HTTP 404)')], [], 'gh: Not Found (HTTP 404)')])
-def test_gh_retries_only_a_5xx_a_429_or_a_timeout_twice_and_counts_its_attempts(
-        monkeypatch, answers, slept, error):
+def test_gh_retries_only_a_5xx_a_429_or_a_timeout_twice_and_says_why_each_time(
+        monkeypatch, capsys, answers, retried, error):
     module, queue = _load(), iter(answers)
 
-    def answer(command):
+    def answer(command, options):
         code, output = next(queue) or (None, '')
         if code is None:
-            raise subprocess.TimeoutExpired(command, 60)
+            raise subprocess.TimeoutExpired(command, options['timeout'])
         return subprocess.CompletedProcess(command, code, output * (code == 0), output * code)
 
     seen, sleeps = _gh_spy(monkeypatch, module, answer)
@@ -287,7 +279,32 @@ def test_gh_retries_only_a_5xx_a_429_or_a_timeout_twice_and_counts_its_attempts(
     except SystemExit as stopped:
         outcome = str(stopped)
     expected = f'cannot read repos/o/r/commits/v1: {error}' if error else {'sha': 'abc'}
-    assert (outcome, len(seen), sleeps) == (expected, len(answers), slept)
+    assert (outcome, len(seen), sleeps) == (expected, len(answers), [5, 10][:len(retried)])
+    assert capsys.readouterr() == ('', ''.join(
+        f'attempt {n} of 3 to read repos/o/r/commits/v1 failed ({why}); retrying in {pause} s\n'
+        for n, (why, pause) in enumerate(zip(retried, (5, 10)), start=1)))
+
+
+def test_a_run_whose_every_gh_attempt_takes_its_whole_timeout_ends_inside_240_seconds(
+        tmp_path, monkeypatch):
+    """The slowest run: three calls, the first two answered only by their third attempt."""
+    module, gh = _load(), _Gh(_published('v4.0.4', 'v4.0.3'))
+
+    def answer(command, options):
+        if len(seen) % 3 or len(seen) == 9:
+            raise subprocess.TimeoutExpired(command, options['timeout'])
+        return subprocess.CompletedProcess(command, 0, json.dumps(gh(command[2])), '')
+
+    seen, slept = _gh_spy(monkeypatch, module, answer)
+    for name, value in (('README_PIN_ACTION', ACTION), ('GITHUB_REPOSITORY', REPO),
+                        ('GITHUB_WORKSPACE', str(tmp_path))):
+        monkeypatch.setenv(name, value)
+    (tmp_path / 'README.md').write_text(_readme(PREVIOUS_SHA, 'v4.0.3'), encoding='utf-8')
+    with pytest.raises(SystemExit, match=r'commits/v4\.0\.3: .*\(3 attempts\)$'):
+        module.main()
+    assert [command for command, _ in seen] == [['gh', 'api', endpoint] for endpoint in (
+        RELEASES_ENDPOINT, *_commits('v4.0.4', 'v4.0.3')) for _ in range(3)]
+    assert sum(options['timeout'] for _, options in seen) + sum(slept) <= 240
 
 
 def test_a_missing_gh_is_a_refusal_naming_the_endpoint_without_a_retry(monkeypatch, tmp_path):
