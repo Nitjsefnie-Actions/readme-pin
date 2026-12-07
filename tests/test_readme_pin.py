@@ -247,6 +247,7 @@ LATE = 'timed out after 20 s'
 
 
 @pytest.mark.parametrize('answers, retried, error', [
+    ([OK], [], None),
     ([BAD_GATEWAY, OK], ['HTTP 502'], None),
     ([(1, 'gh: API rate limit exceeded (HTTP 429)'), HANG, OK], ['HTTP 429', LATE], None),
     ([(1, 'gh: Server Error (HTTP 500)'), (1, 'gh: HTTP 503'), (1, ' gh: HTTP 504\n')],
