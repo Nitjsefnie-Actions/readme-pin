@@ -268,12 +268,12 @@ TIMED_OUT = "Command '['gh', 'api', 'repos/o/r/commits/v1']' timed out after 60 
      'gh: HTTP 504 (3 attempts)'),
     ([HANG] * 3, [5, 10], f'{TIMED_OUT} (3 attempts)'),
     ([BAD_GATEWAY, (1, 'gh: Not Found (HTTP 404)')], [5], 'gh: Not Found (HTTP 404) (2 attempts)'),
-    ([(1, ' gh: Validation Failed (HTTP 422)\n')], [], 'gh: Validation Failed (HTTP 422)'),
+    ([(1, ' gh: No commit found for SHA: v1.500.0 (HTTP 422)\n')], [],
+     'gh: No commit found for SHA: v1.500.0 (HTTP 422)'),
     ([(1, 'gh: Not Found (HTTP 404)')], [], 'gh: Not Found (HTTP 404)')])
 def test_gh_retries_only_a_5xx_a_429_or_a_timeout_twice_and_counts_its_attempts(
         monkeypatch, answers, slept, error):
-    module = _load()
-    queue = iter(answers)
+    module, queue = _load(), iter(answers)
 
     def answer(command):
         code, output = next(queue) or (None, '')
