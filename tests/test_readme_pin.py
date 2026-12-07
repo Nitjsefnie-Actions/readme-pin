@@ -251,50 +251,67 @@ def test_a_missing_readme_is_a_refusal_naming_the_read(tmp_path, monkeypatch, ca
 
 
 def _gh_spy(monkeypatch, module, behaviour):
-    """Record every subprocess.run the script makes; `behaviour` answers it."""
-    seen = []
+    """Record every subprocess.run the script makes and every sleep; `behaviour` answers a run."""
+    seen, slept = [], []
 
     def run(command, **options):
         seen.append((command, options))
         return behaviour(command)
 
     monkeypatch.setattr(module.subprocess, 'run', run)
-    return seen
+    monkeypatch.setattr(module.time, 'sleep', slept.append)
+    return seen, slept
 
 
 def test_gh_is_called_with_the_api_endpoint_and_a_60_second_timeout(monkeypatch):
     module = _load()
-    seen = _gh_spy(monkeypatch, module, lambda command: subprocess.CompletedProcess(
+    seen, slept = _gh_spy(monkeypatch, module, lambda command: subprocess.CompletedProcess(
         command, 0, stdout='{"sha": "abc"}', stderr=''))
     assert module._gh('repos/o/r/commits/v1') == {'sha': 'abc'}
-    assert len(seen) == 1
+    assert len(seen) == 1 and slept == []
     command, options = seen[0]
     assert command == ['gh', 'api', 'repos/o/r/commits/v1']
     assert options['timeout'] == 60 and options['capture_output'] and options['text']
 
 
-def test_a_gh_that_exits_nonzero_is_a_refusal_carrying_its_stripped_stderr(monkeypatch):
+HANG, OK, BAD_GATEWAY = None, (0, '{"sha": "abc"}'), (1, 'gh: Server Error (HTTP 502)\n')
+TIMED_OUT = "Command '['gh', 'api', 'repos/o/r/commits/v1']' timed out after 60 seconds"
+
+
+@pytest.mark.parametrize('answers, slept, error', [
+    ([BAD_GATEWAY, OK], [5], None),
+    ([(1, 'gh: API rate limit exceeded (HTTP 429)'), HANG, OK], [5, 10], None),
+    ([(1, 'gh: Server Error (HTTP 500)'), (1, 'gh: HTTP 503'), (1, ' gh: HTTP 504\n')], [5, 10],
+     'gh: HTTP 504 (3 attempts)'),
+    ([HANG] * 3, [5, 10], f'{TIMED_OUT} (3 attempts)'),
+    ([BAD_GATEWAY, (1, 'gh: Not Found (HTTP 404)')], [5], 'gh: Not Found (HTTP 404) (2 attempts)'),
+    ([(1, ' gh: Validation Failed (HTTP 422)\n')], [], 'gh: Validation Failed (HTTP 422)'),
+    ([(1, 'gh: Not Found (HTTP 404)')], [], 'gh: Not Found (HTTP 404)')])
+def test_gh_retries_only_a_5xx_a_429_or_a_timeout_twice_and_counts_its_attempts(
+        monkeypatch, answers, slept, error):
     module = _load()
-    _gh_spy(monkeypatch, module, lambda command: subprocess.CompletedProcess(
-        command, 1, stdout='', stderr=' gh: HTTP 404\n'))
-    with pytest.raises(SystemExit) as stopped:
-        module._gh('repos/o/r/commits/v1')
-    assert str(stopped.value) == 'cannot read repos/o/r/commits/v1: gh: HTTP 404'
+    queue = iter(answers)
+
+    def answer(command):
+        code, output = next(queue) or (None, '')
+        if code is None:
+            raise subprocess.TimeoutExpired(command, 60)
+        return subprocess.CompletedProcess(command, code, output * (code == 0), output * code)
+
+    seen, sleeps = _gh_spy(monkeypatch, module, answer)
+    try:
+        outcome = module._gh('repos/o/r/commits/v1')
+    except SystemExit as stopped:
+        outcome = str(stopped)
+    expected = f'cannot read repos/o/r/commits/v1: {error}' if error else {'sha': 'abc'}
+    assert (outcome, len(seen), sleeps) == (expected, len(answers), slept)
 
 
-def test_a_gh_that_hangs_or_is_missing_is_a_refusal_naming_the_endpoint(monkeypatch, tmp_path):
-    module = _load()
-
-    def hang(command):
-        raise subprocess.TimeoutExpired(command, 60)
-
-    _gh_spy(monkeypatch, module, hang)
-    with pytest.raises(SystemExit) as stopped:
-        module._gh('repos/o/r/releases')
-    assert str(stopped.value).startswith('cannot read repos/o/r/releases: ')
-    assert 'timed out after 60' in str(stopped.value)
-    monkeypatch.undo()
+def test_a_missing_gh_is_a_refusal_naming_the_endpoint_without_a_retry(monkeypatch, tmp_path):
+    module, slept = _load(), []
+    monkeypatch.setattr(module.time, 'sleep', slept.append)
     monkeypatch.setenv('PATH', str(tmp_path))
     with pytest.raises(SystemExit) as stopped:
         module._gh('repos/o/r/releases')
     assert str(stopped.value).startswith('cannot read repos/o/r/releases: ')
+    assert 'attempts' not in str(stopped.value) and slept == []
