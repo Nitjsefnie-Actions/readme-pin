@@ -21,7 +21,8 @@
     "macos-latest / Python 3.14": {
       "tests/test_conftest.py": [
         9.17,
-        4.51
+        4.51,
+        11.67
       ],
       "tests/test_readme_pin.py": [
         0.07
@@ -83,7 +84,8 @@
     },
     "windows-latest / Python 3.15": {
       "tests/test_conftest.py": [
-        16.14
+        16.14,
+        20.37
       ],
       "tests/test_readme_pin.py": [
         0.17
