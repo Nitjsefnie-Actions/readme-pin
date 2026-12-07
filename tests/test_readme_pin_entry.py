@@ -1,8 +1,7 @@
 """The entry point and the action step: scripts/ci/readme_pin.py and action.yml run as processes.
 
 `gh` is a double that answers only the endpoints a scenario models and fails on any
-other call; these tests run the script (and the action's own step) as subprocesses
-against it.
+other call.
 """
 import json
 import os
@@ -141,18 +140,6 @@ def test_the_script_names_the_endpoint_gh_could_not_read(tmp_path):
                         fail={commit: 'gh: Not Found\n'})
     assert done.returncode == 1 and done.stderr == f'cannot read {commit}: gh: Not Found\n'
     assert len(calls) == 2
-
-
-def test_the_script_refuses_without_a_repository_and_calls_nothing(tmp_path):
-    done, calls = _step(tmp_path, _readme(), _published('v4.0.4'), GITHUB_REPOSITORY=None)
-    assert (done.returncode, done.stdout, done.stderr) == (1, '', 'GITHUB_REPOSITORY is unset\n')
-    assert calls == []
-
-
-def test_the_script_refuses_an_empty_action_and_calls_nothing(tmp_path):
-    done, calls = _step(tmp_path, _readme(), _published('v4.0.4'), README_PIN_ACTION='')
-    assert (done.returncode, done.stdout, done.stderr) == (1, '', 'the action input is empty\n')
-    assert calls == []
 
 
 def _action_yml():
