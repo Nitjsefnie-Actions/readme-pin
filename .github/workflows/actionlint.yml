@@ -1,9 +1,7 @@
 name: actionlint
 
-# The gate on the gates. Everything else in .github/workflows is unreviewed
-# code that runs with a repository token, and a mistake in it fails in ways
-# the other gates structurally cannot catch: a workflow with a typo in an
-# `if:` expression does not go red, it silently stops running.
+# A workflow with a typo in an `if:` expression does not go red, it silently
+# stops running, so no other gate catches it.
 #
 # Two tools, because they answer different questions:
 #
@@ -29,13 +27,11 @@ name: actionlint
 
 on:
   push:
-    # Default branch only: a pull-request head already gets one run from
-    # the `pull_request` event below, and an unfiltered `push` schedules
-    # the same commit a second time under a different ref, which the
+    # Default branch only: a pull-request head already runs on `pull_request`,
+    # and an unfiltered `push` runs it again under another ref, which the
     # `concurrency` group cannot collapse.
-    # Deliberately unfiltered by path: a conflict marker committed into
-    # README.md must not reach main without this job's tree-wide
-    # merge-marker scan — the step below keeps that push checked.
+    # Not filtered by path: a conflict marker pushed in README.md must still
+    # meet the merge-marker scan below.
     branches: [main]
   pull_request:
   workflow_dispatch:
@@ -74,17 +70,11 @@ jobs:
           python-version: "3.15"
 
       - name: Check no tracked file carries a merge-conflict marker
-        # A conflict marker is text that looks like prose in a Markdown file, so
-        # only a mechanical check can see it. git grep reads the tracked files out
-        # of the working tree, which on a clean checkout is the repository as
-        # shipped, and -I keeps a binary from being reported as a match. The three
-        # markers are matched in the shapes git writes them: `<<<<<<< ` and `>>>>>>> `
-        # carry the label after seven characters, and the separator is exactly
-        # seven `=`; diff3's extra `||||||| base` line changes nothing, because
-        # the other three are still written. This job rather than the test one
-        # because this workflow's push trigger is deliberately unfiltered (see the
-        # push trigger's own comment), so it runs for a documentation-only commit
-        # that carries a marker as well as for a code change.
+        # -I keeps a binary from matching. The markers are matched as git writes
+        # them: `<<<<<<< ` and `>>>>>>> ` then a label, the separator exactly
+        # seven `=`; diff3's `||||||| base` line adds nothing the other three
+        # lack. Here rather than in the test job because this push trigger is
+        # unfiltered, so a documentation-only commit is scanned too.
         run: |
           # git grep exits 1 for "no match" and above 1 for an error it could
           # not run, and a guard that reads its own error as a clean tree is
@@ -101,12 +91,9 @@ jobs:
           fi
 
       - name: Refuse a commit whose scope names a workflow outside the ci type
-        # CONTRIBUTING's scope rule allows a workflow's `name:` as a scope
-        # only with type `ci`, and prose no gate reads is a convention — a
-        # rule that exists only in prose is one nobody has to obey. In this
-        # job rather than a new one: a new job would be a new required status
-        # context, which means editing the ruleset. The action fetches main
-        # itself and judges the commits this head would add to it.
+        # CONTRIBUTING allows a workflow's `name:` as a scope only with type
+        # `ci`. Here rather than a new job, which would be a new required
+        # status context and a ruleset edit.
         uses: Nitjsefnie-Actions/commit-scopes@8de5cf8631e2cbb0069ebf840918c07ff5f05f74 # v1.1.0
 
       - name: Check this README's install pin with this commit's action
@@ -116,11 +103,9 @@ jobs:
           action: Nitjsefnie-Actions/readme-pin
 
       - name: Install actionlint
-        # Downloaded and checksum-verified rather than piped from the
-        # install script: `curl | bash` would make this job trust whatever
-        # that URL serves at run time.
-        # The retries are curl's own flags, not claim's download.sh wrapper:
-        # the same policy in one line, with no second copy to keep in step.
+        # Checksum-verified, not `curl | bash`, which would trust whatever the
+        # URL serves at run time. The retries are curl's own flags, not
+        # claim's download.sh wrapper: no second copy to keep in step.
         run: |
           tarball="actionlint_${README_PIN_ACTIONLINT_VERSION}_linux_amd64.tar.gz"
           curl --fail --silent --show-error --location \
@@ -134,9 +119,8 @@ jobs:
 
       - name: Install zizmor
         id: install_zizmor
-        # pip's own --retries (5xx transport failures) and a wheel-only
-        # install: no wrapper script to keep in step, and no source build of
-        # a hash-pinned tool from whatever sdist the index serves.
+        # pip's own --retries, and wheel-only so a hash-pinned tool is never
+        # built from whatever sdist the index serves.
         run: >-
           python -m pip install --require-hashes --only-binary=:all:
           --retries 8 --timeout 60 -r requirements-zizmor.txt

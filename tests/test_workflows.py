@@ -71,9 +71,8 @@ def test_workflow_audit_includes_composite_metadata(tmp):
     assert 'zizmor --no-progress action.yml .github/workflows/' in _run_of('zizmor')
 
 
-# The actionlint step derives its lint input from action.yml, never a
-# hand-kept copy: the step's own generation code is executed against the
-# real action.yml and the wrapper it writes is pinned here.
+# Runs the step's own generation code against the real action.yml, so no
+# hand-kept copy of the lint input can drift.
 def test_the_generated_wrapper_mirrors_the_composite_action(tmp):
     step = _named_run(_workflow('actionlint.yml')['jobs']['actionlint']['steps'],
                       'actionlint')
