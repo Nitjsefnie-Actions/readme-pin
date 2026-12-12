@@ -1,8 +1,4 @@
-"""The README pin check's rules: scripts/ci/readme_pin.py driven in process.
-
-These tests replace `_gh` or spy on `subprocess.run`; test_readme_pin_entry.py runs the
-script and the action's own step as subprocesses against a `gh` double.
-"""
+"""scripts/ci/readme_pin.py driven in process, with `_gh` replaced or `subprocess.run` spied on."""
 import importlib.util
 import json
 import subprocess
@@ -110,8 +106,6 @@ def test_the_action_argument_picks_the_pin_line():
 
 
 class _Gh:
-    """The in-process replacement for `_gh`: models two endpoints, fails on any other."""
-
     def __init__(self, releases):
         self.releases, self.calls = releases, []
 
@@ -229,7 +223,6 @@ def test_a_missing_readme_is_a_refusal_naming_the_read(tmp_path, monkeypatch, ca
 
 
 def _gh_spy(monkeypatch, module, behaviour):
-    """Record every subprocess.run the script makes and every sleep; `behaviour` answers a run."""
     seen, slept = [], []
 
     def run(command, **options):

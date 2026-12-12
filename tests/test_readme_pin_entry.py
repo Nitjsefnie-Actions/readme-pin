@@ -1,8 +1,4 @@
-"""The entry point and the action step: scripts/ci/readme_pin.py and action.yml run as processes.
-
-`gh` is a double that answers only the endpoints a scenario models and fails on any
-other call.
-"""
+"""scripts/ci/readme_pin.py and action.yml run as processes against a `gh` double."""
 import json
 import os
 import re
@@ -32,9 +28,8 @@ if "fail" in answer:
 sys.stdout.write(json.dumps(answer["stdout"]))
 """
 
-# Windows creates no process from an extensionless script named `gh`, so the double is reached
-# by the interpreter the suite runs on: this launcher sends the script's `gh ...` calls to it
-# and then runs the script as `__main__`, with its own environment and argv untouched.
+# Windows creates no process from an extensionless script named `gh`, so this launcher
+# sends the script's `gh ...` calls to the double through the suite's interpreter.
 _LAUNCHER = """import runpy, subprocess, sys
 real = subprocess.run
 
@@ -52,10 +47,6 @@ runpy.run_path(script, run_name="__main__")
 
 
 def _install_gh(tmp_path, scenario):
-    """A `gh` that answers only {endpoint: stdout-json} or {endpoint: fail-text} entries.
-
-    Returns (launcher, log): the launcher is run by the interpreter with the script's path.
-    """
     log = tmp_path / 'gh-calls.jsonl'
     double = tmp_path / 'gh_double.py'
     launcher = tmp_path / 'launcher.py'
@@ -67,7 +58,6 @@ def _install_gh(tmp_path, scenario):
 
 
 def _calls(log):
-    """The recorded gh calls; every one of them was modelled."""
     if not log.exists():
         return []
     entries = [json.loads(line) for line in log.read_text(encoding='utf-8').splitlines()]
@@ -85,7 +75,6 @@ def _scenario(releases, fail=None):
 
 
 def _workspace(tmp_path, text, releases, fail=None):
-    """A workspace holding README.md and the gh double; (workspace, launcher, call log)."""
     workspace = tmp_path / 'workspace'
     workspace.mkdir(parents=True)
     launcher, log = _install_gh(tmp_path, _scenario(releases, fail))
@@ -94,7 +83,6 @@ def _workspace(tmp_path, text, releases, fail=None):
 
 
 def _environment(**changes):
-    """The test run's environment without the variables the action reads, plus `changes`."""
     ambient = ('GH_TOKEN', 'GITHUB_REPOSITORY', 'GITHUB_WORKSPACE', 'README_PIN_ACTION')
     env = {name: value for name, value in os.environ.items() if name not in ambient}
     env.update(changes)
@@ -102,7 +90,6 @@ def _environment(**changes):
 
 
 def _step(tmp_path, text, releases, *, fail=None, **overrides):
-    """The script as a subprocess against the gh double; (result, calls)."""
     workspace, launcher, log = _workspace(tmp_path, text, releases, fail)
     env = _environment(**{'GH_TOKEN': 'token-1', 'README_PIN_ACTION': ACTION,
                           'GITHUB_REPOSITORY': REPO, 'GITHUB_WORKSPACE': str(workspace),
@@ -147,7 +134,6 @@ def _action_yml():
 
 
 def _resolved(text, values):
-    """`${{ name }}` expressions of action.yml replaced; a name the test cannot supply raises."""
     return re.sub(r'\$\{\{(.*?)\}\}', lambda found: values[found.group(1).strip()], text)
 
 
@@ -180,7 +166,6 @@ def _action_bash():
 
 
 def _run_action_step(tmp_path, action_input, readme, releases):
-    """action.yml's own step, its expressions resolved, run by bash against the gh double."""
     [step] = _action_yml()['runs']['steps']
     workspace, launcher, log = _workspace(tmp_path, readme, releases)
     values = {'inputs.action': action_input, 'inputs.github-token': 'token-2',
