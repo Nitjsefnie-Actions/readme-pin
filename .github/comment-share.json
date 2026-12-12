@@ -4,35 +4,27 @@
     600
   ],
   ".github/workflows/actionlint.yml": [
-    4310,
-    7138
+    3422,
+    6353
   ],
   ".github/workflows/codeql.yml": [
-    1868,
-    2781
+    1087,
+    2000
   ],
   ".github/workflows/lint.yml": [
-    1525,
-    2583
+    977,
+    2035
   ],
   ".github/workflows/pr-gate.yml": [
-    408,
-    1045
+    264,
+    901
   ],
   ".github/workflows/scorecard.yml": [
     202,
     1196
   ],
   ".github/workflows/secrets.yml": [
-    1401,
-    1860
-  ],
-  ".github/workflows/tests.yml": [
-    451,
-    2556
-  ],
-  "scripts/ci/readme_pin.py": [
-    488,
-    2540
+    1029,
+    1488
   ]
 }
