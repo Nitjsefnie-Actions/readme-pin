@@ -7,6 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 import yaml
 
 from test_readme_pin import (ACTION, NEWEST_SHA, RELEASES_ENDPOINT, REPO, ROOT, SHAS,
@@ -25,7 +26,7 @@ if answer is None:
 if "fail" in answer:
     sys.stderr.write(answer["fail"])
     sys.exit(1)
-sys.stdout.write(json.dumps(answer["stdout"]))
+sys.stdout.write(answer["stdout"])
 """
 
 # Windows creates no process from an extensionless script named `gh`, so this launcher
@@ -65,19 +66,17 @@ def _calls(log):
     return entries
 
 
-def _scenario(releases, fail=None):
-    answers = {RELEASES_ENDPOINT: {'stdout': releases}}
+def _scenario(releases, changed=None):
+    answers = {RELEASES_ENDPOINT: {'stdout': json.dumps(releases)}}
     for tag, sha in SHAS.items():
-        answers[f'repos/{REPO}/commits/{tag}'] = {'stdout': {'sha': sha}}
-    for endpoint, text in (fail or {}).items():
-        answers[endpoint] = {'fail': text}
-    return answers
+        answers[f'repos/{REPO}/commits/{tag}'] = {'stdout': json.dumps({'sha': sha})}
+    return {**answers, **(changed or {})}
 
 
-def _workspace(tmp_path, text, releases, fail=None):
+def _workspace(tmp_path, text, releases, changed=None):
     workspace = tmp_path / 'workspace'
     workspace.mkdir(parents=True)
-    launcher, log = _install_gh(tmp_path, _scenario(releases, fail))
+    launcher, log = _install_gh(tmp_path, _scenario(releases, changed))
     (workspace / 'README.md').write_text(text, encoding='utf-8', newline='\n')
     return workspace, launcher, log
 
@@ -89,8 +88,8 @@ def _environment(**changes):
     return {name: value for name, value in env.items() if value is not None}
 
 
-def _step(tmp_path, text, releases, *, fail=None, **overrides):
-    workspace, launcher, log = _workspace(tmp_path, text, releases, fail)
+def _step(tmp_path, text, releases, *, changed=None, **overrides):
+    workspace, launcher, log = _workspace(tmp_path, text, releases, changed)
     env = _environment(**{'GH_TOKEN': 'token-1', 'README_PIN_ACTION': ACTION,
                           'GITHUB_REPOSITORY': REPO, 'GITHUB_WORKSPACE': str(workspace),
                           **overrides})
@@ -116,17 +115,23 @@ def test_the_script_asks_for_each_stale_tag_once(tmp_path):
         RELEASES_ENDPOINT, *_commits('v4.0.4', 'v4.0.3')]
 
 
-def test_the_script_names_the_endpoint_gh_could_not_read(tmp_path):
+@pytest.mark.parametrize('commit, answer, problem', [
+    (False, {'fail': 'gh: HTTP 403 \n'}, 'gh: HTTP 403'),
+    (True, {'fail': 'gh: Not Found\n'}, 'gh: Not Found'),
+    (False, {'stdout': 'not json'}, 'unexpected output: '
+     "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"),
+    (False, {'stdout': '[{"draft": false, "prerelease": false}]'},
+     "unexpected output: KeyError('tag_name')"),
+    (True, {'stdout': '{}'}, "unexpected output: KeyError('sha')"),
+    (True, {'stdout': 'null'},
+     'unexpected output: TypeError("\'NoneType\' object is not subscriptable")')])
+def test_the_script_names_the_endpoint_gh_could_not_read(tmp_path, commit, answer, problem):
+    endpoints = [RELEASES_ENDPOINT, *_commits('v4.0.4')][:1 + commit]
     done, calls = _step(tmp_path, _readme(), _published('v4.0.4'),
-                        fail={RELEASES_ENDPOINT: 'gh: HTTP 403 \n'})
+                        changed={endpoints[-1]: answer})
     assert (done.returncode, done.stdout) == (1, '')
-    assert done.stderr == f'cannot read {RELEASES_ENDPOINT}: gh: HTTP 403\n'
-    assert len(calls) == 1
-    commit = f'repos/{REPO}/commits/v4.0.4'
-    done, calls = _step(tmp_path / 'again', _readme(), _published('v4.0.4'),
-                        fail={commit: 'gh: Not Found\n'})
-    assert done.returncode == 1 and done.stderr == f'cannot read {commit}: gh: Not Found\n'
-    assert len(calls) == 2
+    assert done.stderr == f'cannot read {endpoints[-1]}: {problem}\n'
+    assert [entry['argv'][1] for entry in calls] == endpoints
 
 
 def _action_yml():

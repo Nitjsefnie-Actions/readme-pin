@@ -67,6 +67,13 @@ def _gh(endpoint):
     raise AssertionError('unreachable: the last attempt has no delay')
 
 
+def _read(endpoint, pick):
+    try:
+        return pick(_gh(endpoint))
+    except (ValueError, KeyError, TypeError) as error:
+        raise SystemExit(f'cannot read {endpoint}: unexpected output: {error!r}') from error
+
+
 def main():
     action = os.environ.get('README_PIN_ACTION', '')
     if not action:
@@ -78,14 +85,14 @@ def main():
         return 1
     # A release tags main's tip after the commit carrying the README merged, so
     # the README cannot name the newest release yet: it or the one before is current.
-    releases = [release['tag_name']
-                for release in _gh(f'repos/{repository}/releases?per_page=10')
-                if not release['draft'] and not release['prerelease']][:2]
+    releases = _read(f'repos/{repository}/releases?per_page=10', lambda listed: [
+        release['tag_name'] for release in listed
+        if not release['draft'] and not release['prerelease']][:2])
     shas = {}
 
     def resolve(tag):
         if tag not in shas:
-            shas[tag] = _gh(f'repos/{repository}/commits/{tag}')['sha']
+            shas[tag] = _read(f'repos/{repository}/commits/{tag}', lambda commit: commit['sha'])
         return shas[tag]
 
     readme = Path(os.environ.get('GITHUB_WORKSPACE', '.')) / 'README.md'
