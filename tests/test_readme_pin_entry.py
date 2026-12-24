@@ -124,13 +124,16 @@ def test_the_script_asks_for_each_stale_tag_once(tmp_path):
     (False, {'stdout': '[{"draft": false}]'}, "unexpected output: KeyError('prerelease')"),
     (False, {'stdout': '[{"draft": false, "prerelease": false}]'},
      "unexpected output: KeyError('tag_name')"),
+    (False, {'stdout': '{}'}, "unexpected output: TypeError('expected list, got dict')"),
+    (False, {'stdout': json.dumps(_published(None))},
+     "unexpected output: TypeError('expected str, got NoneType')"),
+    (True, {'stdout': '{"sha":null}'}, "unexpected output: TypeError('expected str, got NoneType')"),
     (True, {'stdout': '{}'}, "unexpected output: KeyError('sha')"),
     (True, {'stdout': 'null'},
      'unexpected output: TypeError("\'NoneType\' object is not subscriptable")')])
 def test_the_script_names_the_endpoint_gh_could_not_read(tmp_path, commit, answer, problem):
     endpoints = [RELEASES_ENDPOINT, *_commits('v4.0.4')][:1 + commit]
-    done, calls = _step(tmp_path, _readme(), _published('v4.0.4'),
-                        changed={endpoints[-1]: answer})
+    done, calls = _step(tmp_path, _readme(), _published('v4.0.4'), changed={endpoints[-1]: answer})
     assert (done.returncode, done.stdout) == (1, '')
     assert done.stderr == f'cannot read {endpoints[-1]}: {problem}\n'
     assert [entry['argv'][1] for entry in calls] == endpoints
