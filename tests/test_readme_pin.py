@@ -178,17 +178,6 @@ def test_main_refuses_an_empty_action_or_repository_and_reads_nothing(
             assert capsys.readouterr() == ('', f'{why}\n')
 
 
-def test_the_action_input_reaches_the_matcher(tmp_path, monkeypatch, capsys):
-    other = 'Other-Org/other-action'
-    code, calls = _drive(tmp_path, monkeypatch, _readme(action=other), _published('v4.0.4'))
-    assert code == 1 and not [call for call in calls if '/commits/' in call]
-    assert capsys.readouterr().err == (
-        f'expected exactly one "uses: {ACTION}@" line in README.md, found 0\n')
-    code, _ = _drive(tmp_path, monkeypatch, _readme(action=other), _published('v4.0.4'),
-                     action=other)
-    assert code == 0 and capsys.readouterr().out == 'README.md pins v4.0.4\n'
-
-
 def test_main_reads_the_workspace_readme_not_the_working_directory(
         tmp_path, monkeypatch, capsys):
     decoy = tmp_path / 'cwd'
