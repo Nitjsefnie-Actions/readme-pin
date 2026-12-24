@@ -63,7 +63,8 @@
       ],
       "tests/test_readme_pin_entry.py": [
         3.05,
-        4.66
+        4.66,
+        2.48
       ],
       "tests/test_workflows.py": [
         0.37
@@ -72,14 +73,16 @@
     "windows-latest / Python 3.14": {
       "tests/test_conftest.py": [
         12.42,
-        20.76
+        20.76,
+        24.82
       ],
       "tests/test_readme_pin.py": [
         0.16
       ],
       "tests/test_readme_pin_entry.py": [
         6.36,
-        3.99
+        3.99,
+        3.68
       ],
       "tests/test_workflows.py": [
         0.75
@@ -95,7 +98,8 @@
       ],
       "tests/test_readme_pin_entry.py": [
         6.44,
-        4.52
+        4.52,
+        3.2
       ],
       "tests/test_workflows.py": [
         0.71
