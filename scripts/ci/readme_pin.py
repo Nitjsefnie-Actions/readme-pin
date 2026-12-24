@@ -67,6 +67,12 @@ def _gh(endpoint):
     raise AssertionError('unreachable: the last attempt has no delay')
 
 
+def _typed(value, kind):
+    if not isinstance(value, kind):
+        raise TypeError(f'expected {kind.__name__}, got {type(value).__name__}')
+    return value
+
+
 def _read(endpoint, pick):
     try:
         return pick(_gh(endpoint))
@@ -86,13 +92,14 @@ def main():
     # A release tags main's tip after the commit carrying the README merged, so
     # the README cannot name the newest release yet: it or the one before is current.
     releases = _read(f'repos/{repository}/releases?per_page=10', lambda listed: [
-        release['tag_name'] for release in listed
+        _typed(release['tag_name'], str) for release in _typed(listed, list)
         if not release['draft'] and not release['prerelease']][:2])
     shas = {}
 
     def resolve(tag):
         if tag not in shas:
-            shas[tag] = _read(f'repos/{repository}/commits/{tag}', lambda commit: commit['sha'])
+            shas[tag] = _read(f'repos/{repository}/commits/{tag}',
+                              lambda commit: _typed(commit['sha'], str))
         return shas[tag]
 
     readme = Path(os.environ.get('GITHUB_WORKSPACE', '.')) / 'README.md'
