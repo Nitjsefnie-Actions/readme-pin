@@ -12,7 +12,8 @@
       "tests/test_readme_pin_entry.py": [
         6.27,
         4.19,
-        2.8
+        2.8,
+        9.71
       ],
       "tests/test_workflows.py": [
         0.9
@@ -30,7 +31,8 @@
       "tests/test_readme_pin_entry.py": [
         3.41,
         5.76,
-        2.02
+        2.02,
+        6.08
       ],
       "tests/test_workflows.py": [
         0.29
@@ -39,7 +41,8 @@
     "macos-latest / Python 3.15": {
       "tests/test_conftest.py": [
         7.04,
-        10.84
+        10.84,
+        11.39
       ],
       "tests/test_readme_pin.py": [
         0.09
@@ -47,7 +50,8 @@
       "tests/test_readme_pin_entry.py": [
         6.09,
         3.39,
-        2.21
+        2.21,
+        4.5
       ],
       "tests/test_workflows.py": [
         0.29
@@ -64,7 +68,8 @@
       "tests/test_readme_pin_entry.py": [
         3.05,
         4.66,
-        2.48
+        2.48,
+        10.13
       ],
       "tests/test_workflows.py": [
         0.37
@@ -82,7 +87,8 @@
       "tests/test_readme_pin_entry.py": [
         6.36,
         3.99,
-        3.68
+        3.68,
+        14.83
       ],
       "tests/test_workflows.py": [
         0.75
@@ -91,7 +97,8 @@
     "windows-latest / Python 3.15": {
       "tests/test_conftest.py": [
         16.14,
-        20.37
+        20.37,
+        23.05
       ],
       "tests/test_readme_pin.py": [
         0.17
@@ -99,7 +106,8 @@
       "tests/test_readme_pin_entry.py": [
         6.44,
         4.52,
-        3.2
+        3.2,
+        8.36
       ],
       "tests/test_workflows.py": [
         0.71
