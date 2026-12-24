@@ -120,6 +120,8 @@ def test_the_script_asks_for_each_stale_tag_once(tmp_path):
     (True, {'fail': 'gh: Not Found\n'}, 'gh: Not Found'),
     (False, {'stdout': 'not json'}, 'unexpected output: '
      "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"),
+    (False, {'stdout': '[{}]'}, "unexpected output: KeyError('draft')"),
+    (False, {'stdout': '[{"draft": false}]'}, "unexpected output: KeyError('prerelease')"),
     (False, {'stdout': '[{"draft": false, "prerelease": false}]'},
      "unexpected output: KeyError('tag_name')"),
     (True, {'stdout': '{}'}, "unexpected output: KeyError('sha')"),
@@ -191,9 +193,10 @@ def test_the_action_step_wires_its_inputs_to_the_script(tmp_path):
     done, calls = _run_action_step(tmp_path, ACTION, _readme(), _published('v4.0.4'))
     assert (done.returncode, done.stdout, done.stderr) == (0, 'README.md pins v4.0.4\n', '')
     assert {entry['token'] for entry in calls} == {'token-2'}
-    done, _ = _run_action_step(tmp_path / 'other', 'Other-Org/other-action', _readme(),
-                               _published('v4.0.4'))
+    done, calls = _run_action_step(tmp_path / 'other', 'Other-Org/other-action', _readme(),
+                                   _published('v4.0.4'))
     assert done.returncode == 1
+    assert [entry['argv'][1] for entry in calls] == [RELEASES_ENDPOINT]
     assert 'uses: Other-Org/other-action@' in done.stderr and done.stderr.endswith('found 0\n')
 
 
