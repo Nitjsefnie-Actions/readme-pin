@@ -127,7 +127,7 @@ def test_the_script_asks_for_each_stale_tag_once(tmp_path):
     (False, {'stdout': '{}'}, "unexpected output: TypeError('expected list, got dict')"),
     (False, {'stdout': json.dumps(_published(None))},
      "unexpected output: TypeError('expected str, got NoneType')"),
-    (True, {'stdout': '{"sha":null}'}, "unexpected output: TypeError('expected str, got NoneType')"),
+    (True, {'stdout': '{"sha": 1}'}, "unexpected output: TypeError('expected str, got int')"),
     (True, {'stdout': '{}'}, "unexpected output: KeyError('sha')"),
     (True, {'stdout': 'null'},
      'unexpected output: TypeError("\'NoneType\' object is not subscriptable")')])
