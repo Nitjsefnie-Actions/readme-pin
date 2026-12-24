@@ -118,24 +118,24 @@ def test_the_script_asks_for_each_stale_tag_once(tmp_path):
 @pytest.mark.parametrize('commit, answer, problem', [
     (False, {'fail': 'gh: HTTP 403 \n'}, 'gh: HTTP 403'),
     (True, {'fail': 'gh: Not Found\n'}, 'gh: Not Found'),
-    (False, {'stdout': 'not json'}, 'unexpected output: '
-     "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"),
-    (False, {'stdout': '[{}]'}, "unexpected output: KeyError('draft')"),
-    (False, {'stdout': '[{"draft": false}]'}, "unexpected output: KeyError('prerelease')"),
-    (False, {'stdout': '[{"draft": false, "prerelease": false}]'},
-     "unexpected output: KeyError('tag_name')"),
-    (False, {'stdout': '{}'}, "unexpected output: TypeError('expected list, got dict')"),
-    (False, {'stdout': json.dumps(_published(None))},
-     "unexpected output: TypeError('expected str, got NoneType')"),
-    (True, {'stdout': '{"sha": 1}'}, "unexpected output: TypeError('expected str, got int')"),
-    (True, {'stdout': '{}'}, "unexpected output: KeyError('sha')"),
-    (True, {'stdout': 'null'},
-     'unexpected output: TypeError("\'NoneType\' object is not subscriptable")')])
+    (False, {'stdout': 'not json'}, "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"),
+    (False, {'stdout': '[{}]'}, "KeyError('draft')"),
+    (False, {'stdout': '[{"draft": null}]'}, "TypeError('expected bool, got NoneType')"),
+    (False, {'stdout': '[{"draft": false}]'}, "KeyError('prerelease')"),
+    (False, {'stdout': '[{"draft": false, "prerelease": null}]'},
+     "TypeError('expected bool, got NoneType')"),
+    (False, {'stdout': '[{"draft": false, "prerelease": false}]'}, "KeyError('tag_name')"),
+    (False, {'stdout': '{}'}, "TypeError('expected list, got dict')"),
+    (False, {'stdout': json.dumps(_published(None))}, "TypeError('expected str, got NoneType')"),
+    (True, {'stdout': '{"sha": 1}'}, "TypeError('expected str, got int')"),
+    (True, {'stdout': '{}'}, "KeyError('sha')"),
+    (True, {'stdout': 'null'}, 'TypeError("\'NoneType\' object is not subscriptable")')])
 def test_the_script_names_the_endpoint_gh_could_not_read(tmp_path, commit, answer, problem):
     endpoints = [RELEASES_ENDPOINT, *_commits('v4.0.4')][:1 + commit]
     done, calls = _step(tmp_path, _readme(), _published('v4.0.4'), changed={endpoints[-1]: answer})
     assert (done.returncode, done.stdout) == (1, '')
-    assert done.stderr == f'cannot read {endpoints[-1]}: {problem}\n'
+    unexpected = 'unexpected output: ' if 'stdout' in answer else ''
+    assert done.stderr == f'cannot read {endpoints[-1]}: {unexpected}{problem}\n'
     assert [entry['argv'][1] for entry in calls] == endpoints
 
 

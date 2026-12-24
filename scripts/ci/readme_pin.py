@@ -93,7 +93,8 @@ def main():
     # the README cannot name the newest release yet: it or the one before is current.
     releases = _read(f'repos/{repository}/releases?per_page=10', lambda listed: [
         _typed(release['tag_name'], str) for release in _typed(listed, list)
-        if not release['draft'] and not release['prerelease']][:2])
+        if not _typed(release['draft'], bool)
+        and not _typed(release['prerelease'], bool)][:2])
     shas = {}
 
     def resolve(tag):
