@@ -4,7 +4,8 @@
     "ubuntu-latest / Python 3.15": {
       "tests/test_conftest.py": [
         11.59,
-        14.75
+        14.75,
+        9.33
       ],
       "tests/test_readme_pin.py": [
         0.1
@@ -13,7 +14,8 @@
         6.27,
         4.19,
         2.8,
-        9.71
+        9.71,
+        8.49
       ],
       "tests/test_workflows.py": [
         0.9
@@ -32,7 +34,8 @@
         3.41,
         5.76,
         2.02,
-        6.08
+        6.08,
+        9.21
       ],
       "tests/test_workflows.py": [
         0.29
@@ -51,7 +54,8 @@
         6.09,
         3.39,
         2.21,
-        4.5
+        4.5,
+        7.39
       ],
       "tests/test_workflows.py": [
         0.29
@@ -69,7 +73,8 @@
         3.05,
         4.66,
         2.48,
-        10.13
+        10.13,
+        8.27
       ],
       "tests/test_workflows.py": [
         0.37
@@ -88,7 +93,8 @@
         6.36,
         3.99,
         3.68,
-        14.83
+        14.83,
+        14.8
       ],
       "tests/test_workflows.py": [
         0.75
@@ -98,7 +104,8 @@
       "tests/test_conftest.py": [
         16.14,
         20.37,
-        23.05
+        23.05,
+        27.0
       ],
       "tests/test_readme_pin.py": [
         0.17
@@ -107,7 +114,8 @@
         6.44,
         4.52,
         3.2,
-        8.36
+        8.36,
+        15.31
       ],
       "tests/test_workflows.py": [
         0.71
