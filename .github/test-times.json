@@ -45,7 +45,8 @@
       "tests/test_conftest.py": [
         7.04,
         10.84,
-        11.39
+        11.39,
+        8.02
       ],
       "tests/test_readme_pin.py": [
         0.09
@@ -64,7 +65,8 @@
     "ubuntu-latest / Python 3.14": {
       "tests/test_conftest.py": [
         11.34,
-        15.58
+        15.58,
+        8.47
       ],
       "tests/test_readme_pin.py": [
         0.06
@@ -74,7 +76,8 @@
         4.66,
         2.48,
         10.13,
-        8.27
+        8.27,
+        11.01
       ],
       "tests/test_workflows.py": [
         0.37
@@ -84,7 +87,8 @@
       "tests/test_conftest.py": [
         12.42,
         20.76,
-        24.82
+        24.82,
+        11.4
       ],
       "tests/test_readme_pin.py": [
         0.16
@@ -94,7 +98,8 @@
         3.99,
         3.68,
         14.83,
-        14.8
+        14.8,
+        12.17
       ],
       "tests/test_workflows.py": [
         0.75
@@ -115,7 +120,8 @@
         4.52,
         3.2,
         8.36,
-        15.31
+        15.31,
+        9.49
       ],
       "tests/test_workflows.py": [
         0.71
