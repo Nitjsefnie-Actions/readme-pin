@@ -31,6 +31,13 @@ no shell file is tracked, so there is no shellcheck job. Its contexts are
 `gate`, `plan`, `report` and the twelve `test (<os>, <python>, <shard>)` legs
 of `tests.yml`.
 
+The `readme-pin` workflow checks the README install example with the released
+action. The `actionlint` job checks the same example with this commit's action.
+
+The coverage report uses the `ubuntu-latest / Python 3.15` cell. This label
+also keys the run times in `.github/test-times.json`. Renaming it to
+`ubuntu-latest-py3.15` would leave the recorded timings under the old key.
+
 Run these from the repository root with the virtual environment active:
 
 ```bash

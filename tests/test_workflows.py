@@ -59,16 +59,13 @@ def test_workflow_audit_includes_composite_metadata(tmp):
     assert '${{' not in marker
     assert ported[1]['uses'].split('@')[0] == 'Nitjsefnie-Actions/commit-scopes'
 
-    def _run_of(name):
-        return next(step['run'] for step in steps if step.get('name') == name)
-
-    actionlint_run = _run_of('actionlint')
+    actionlint_run = _named_run(steps, 'actionlint')
     assert ('./actionlint -color .github/workflows/*.yml '
             '"$RUNNER_TEMP/readme-pin-action-workflow.yml"') in actionlint_run, (
         'the audit must read the generated wrapper, not only the workflows')
     assert "python - <<'PYTHON'" in actionlint_run, (
         'the wrapper is generated in the step, never a committed copy')
-    assert 'zizmor --no-progress action.yml .github/workflows/' in _run_of('zizmor')
+    assert 'zizmor --no-progress action.yml .github/workflows/' in _named_run(steps, 'zizmor')
 
 
 # Runs the step's own generation code against the real action.yml, so no
@@ -87,12 +84,8 @@ def test_the_generated_wrapper_mirrors_the_composite_action(tmp):
     environment['RUNNER_TEMP'] = str(wrapper_dir)
     subprocess.run([sys.executable, '-c', heredoc], cwd=staging,
                    env=environment, check=True, capture_output=True, text=True)
-    loader = yaml.BaseLoader
-    action = yaml.load((staging / 'action.yml').read_text(encoding='utf-8'),
-                       Loader=loader)
-    wrapper = yaml.load(
-        (wrapper_dir / 'readme-pin-action-workflow.yml').read_text(encoding='utf-8'),
-        Loader=loader)
+    action = _load(staging / 'action.yml')
+    wrapper = _load(wrapper_dir / 'readme-pin-action-workflow.yml')
     inputs = {name: {'description': spec['description'], 'type': 'string'}
               for name, spec in action.get('inputs', {}).items()}
     assert wrapper['on'] == {'workflow_dispatch': {'inputs': inputs}}
@@ -107,9 +100,16 @@ def test_the_action_and_its_script_are_shipped(tmp):
     del tmp
     ignore = (ROOT / '.gitignore').read_text(encoding='utf-8').splitlines()
     assert ignore[0] == '*'
-    for name in ('action.yml', 'scripts/ci/readme_pin.py', 'tests/test_readme_pin.py'):
+    for name in ('action.yml', 'scripts/ci/readme_pin.py', 'tests/test_readme_pin.py',
+                 '.github/workflows/readme-pin.yml'):
         assert (ROOT / name).is_file(), f'missing: {name}'
         assert f'!{name}' in ignore, f'{name} must be shipped'
+    workflow = _workflow('readme-pin.yml')
+    assert workflow['on'] == {'push': {'branches': ['main']}, 'pull_request': '',
+                              'workflow_dispatch': ''}
+    step = workflow['jobs']['readme-pin']['steps'][-1]
+    assert step['uses'].startswith('Nitjsefnie-Actions/readme-pin@')
+    assert step['with']['action'] == 'Nitjsefnie-Actions/readme-pin'
 
 
 def test_every_job_declares_its_token_and_a_timeout(tmp):
