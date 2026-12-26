@@ -28,8 +28,8 @@ A `require-ci-aggregate` ruleset on `main` requires each CI context by name, as
 claim's, pr-gate's and commit-scopes' do, so `tests.yml` has no aggregate job;
 no shell file is tracked, so there is no shellcheck job. Its contexts are
 `actionlint`, `lint`, `types`, `gitleaks`, `comment-share`, `size-baseline`,
-`gate`, `plan`, `report` and the twelve `test (<os>, <python>, <shard>)` legs
-of `tests.yml`.
+`gate`, `readme-pin`, `plan`, `report` and the twelve
+`test (<os>, <python>, <shard>)` legs of `tests.yml`.
 
 The `readme-pin` workflow checks the README install example with the released
 action. The `actionlint` job checks the same example with this commit's action.
