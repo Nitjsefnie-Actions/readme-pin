@@ -9,6 +9,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = sorted((ROOT / '.github/workflows').glob('*.yml'))
+# An expression that reads no context, status or file has the same value on every run.
+VARIES = re.compile(r'[a-z_][\w-]*\s*[.[]|\b(always|cancelled|failure|success|hashfiles)\s*\(')
 
 
 def _load(path):
@@ -75,10 +77,9 @@ def test_workflow_audit_includes_composite_metadata(tmp):
 def test_the_generated_wrapper_mirrors_the_composite_action(tmp):
     step = _named_run(_workflow('actionlint.yml')['jobs']['actionlint']['steps'], 'actionlint')
     heredoc = step.split("python - <<'PYTHON'\n", 1)[1].split('\nPYTHON\n', 1)[0]
-    staging = Path(tmp) / 'stage'
+    staging, wrapper_dir = Path(tmp) / 'stage', Path(tmp) / 'runner-temp'
     staging.mkdir()
     (staging / 'action.yml').write_bytes((ROOT / 'action.yml').read_bytes())
-    wrapper_dir = Path(tmp) / 'runner-temp'
     wrapper_dir.mkdir()
     environment = {**os.environ, 'RUNNER_TEMP': str(wrapper_dir)}
     subprocess.run([sys.executable, '-c', heredoc], cwd=staging,
@@ -91,8 +92,7 @@ def test_the_generated_wrapper_mirrors_the_composite_action(tmp):
     assert wrapper['permissions'] == {}
     assert wrapper['jobs']['action']['runs-on'] == 'ubuntu-latest'
     assert wrapper['jobs']['action']['steps'] == action['runs']['steps'], (
-        'the wrapper carries the composite steps verbatim so actionlint '
-        'reads the action, not a retyped copy')
+        'actionlint must read the composite steps verbatim, not a retyped copy')
 
 
 def test_the_action_and_its_script_are_shipped(tmp):
@@ -107,15 +107,15 @@ def test_the_action_and_its_script_are_shipped(tmp):
 
 def test_every_job_declares_permissions_and_timeout_and_enforces_failures(tmp):
     del tmp
+    assert not any(map(VARIES.search, ('!true', 'false && true', '0', '${{ !false }}')))
     for name, job_id, job, workflow_permissions in _jobs():
         assert workflow_permissions or 'permissions' in job, (
             f'{name}: job {job_id} inherits the default token')
         assert job.get('timeout-minutes'), f'{name}: job {job_id} has no timeout-minutes'
         for index, gate in enumerate((job, *job.get('steps', []))):
-            for key, bad in (('if', 'false'), ('continue-on-error', 'true')):
-                value = gate.get(key, '').strip().lower()
-                assert value != bad and not re.fullmatch(r'\${{\s*' + bad + r'\s*}}', value), (
-                    name, job_id, index, key, value)
+            for key, harmless in (('if', 'true'), ('continue-on-error', 'false')):
+                value = re.sub(r"'[^']*'", "''", gate.get(key, harmless).lower())
+                assert value == harmless or VARIES.search(value), (name, job_id, index, key, value)
 
 
 def test_every_action_is_pinned_by_one_full_commit_sha(tmp):
