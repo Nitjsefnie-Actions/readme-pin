@@ -66,6 +66,12 @@ def test_workflow_audit_includes_composite_metadata(tmp):
     assert "python - <<'PYTHON'" in actionlint_run, (
         'the wrapper is generated in the step, never a committed copy')
     assert 'zizmor --no-progress action.yml .github/workflows/' in _named_run(steps, 'zizmor')
+    workflow = _workflow('readme-pin.yml')
+    assert workflow['on'] == {'push': {'branches': ['main']}, 'pull_request': '',
+                              'workflow_dispatch': ''}
+    step = workflow['jobs']['readme-pin']['steps'][-1]
+    local = next(s for s in steps if s.get('uses') == '$/')
+    assert step['uses'].split('@')[0] == step['with']['action'] == local['with']['action']
 
 
 # Runs the step's own generation code against the real action.yml, so no
@@ -104,12 +110,6 @@ def test_the_action_and_its_script_are_shipped(tmp):
                  '.github/workflows/readme-pin.yml'):
         assert (ROOT / name).is_file(), f'missing: {name}'
         assert f'!{name}' in ignore, f'{name} must be shipped'
-    workflow = _workflow('readme-pin.yml')
-    assert workflow['on'] == {'push': {'branches': ['main']}, 'pull_request': '',
-                              'workflow_dispatch': ''}
-    step = workflow['jobs']['readme-pin']['steps'][-1]
-    assert step['uses'].startswith('Nitjsefnie-Actions/readme-pin@')
-    assert step['with']['action'] == 'Nitjsefnie-Actions/readme-pin'
 
 
 def test_every_job_declares_its_token_and_a_timeout(tmp):
