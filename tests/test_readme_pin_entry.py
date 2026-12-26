@@ -183,7 +183,7 @@ def _run_action_step(tmp_path, action_input, readme, releases):
               'github.token': 'unused'}
     env = _environment(GITHUB_REPOSITORY=REPO, GITHUB_WORKSPACE=str(workspace),
                        **{name: _resolved(value, values) for name, value in step['env'].items()})
-    assert step['shell'] == 'bash'
+    assert step['shell'] == 'bash' and not {'if', 'continue-on-error'} & step.keys(), step
     # The interpreter's name varies by OS; the step's paths and arguments are under test.
     run = _resolved(step['run'], values).replace(
         'python3', f'"{Path(sys.executable).as_posix()}" "{launcher.as_posix()}"', 1)
