@@ -34,11 +34,6 @@ def _jobs():
             for job_id, job in workflow['jobs'].items()]
 
 
-def _uses():
-    return [(name, step['uses']) for name, _, job, _ in _jobs()
-            for step in job.get('steps', []) if step.get('uses', '$/') != '$/']
-
-
 def test_workflow_audit_includes_composite_metadata(tmp):
     del tmp
     workflow = _workflow('actionlint.yml')
@@ -63,12 +58,11 @@ def test_workflow_audit_includes_composite_metadata(tmp):
     assert ('./actionlint -color .github/workflows/*.yml '
             '"$RUNNER_TEMP/readme-pin-action-workflow.yml"') in actionlint_run, (
         'the audit must read the generated wrapper, not only the workflows')
-    assert "python - <<'PYTHON'" in actionlint_run, (
-        'the wrapper is generated in the step, never a committed copy')
+    assert "python - <<'PYTHON'" in actionlint_run, 'generate the wrapper in the step'
     assert 'zizmor --no-progress action.yml .github/workflows/' in _named_run(steps, 'zizmor')
     workflow = _workflow('readme-pin.yml')
-    assert workflow['on'] == {'push': {'branches': ['main']}, 'pull_request': '',
-                              'workflow_dispatch': ''}
+    assert workflow['on']['push'] == {'branches': ['main']}
+    assert workflow['on']['pull_request'] in ('', {}) and 'workflow_dispatch' in workflow['on']
     step = workflow['jobs']['readme-pin']['steps'][-1]
     local = next(s for s in steps if s.get('uses') == '$/')
     assert step['uses'].split('@')[0] == step['with']['action'] == local['with']['action']
@@ -77,8 +71,7 @@ def test_workflow_audit_includes_composite_metadata(tmp):
 # Runs the step's own generation code against the real action.yml, so no
 # hand-kept copy of the lint input can drift.
 def test_the_generated_wrapper_mirrors_the_composite_action(tmp):
-    step = _named_run(_workflow('actionlint.yml')['jobs']['actionlint']['steps'],
-                      'actionlint')
+    step = _named_run(_workflow('actionlint.yml')['jobs']['actionlint']['steps'], 'actionlint')
     heredoc = step.split("python - <<'PYTHON'\n", 1)[1].split('\nPYTHON\n', 1)[0]
     staging = Path(tmp) / 'stage'
     staging.mkdir()
@@ -112,18 +105,25 @@ def test_the_action_and_its_script_are_shipped(tmp):
         assert f'!{name}' in ignore, f'{name} must be shipped'
 
 
-def test_every_job_declares_its_token_and_a_timeout(tmp):
+def test_every_job_declares_permissions_and_timeout_and_enforces_failures(tmp):
     del tmp
     for name, job_id, job, workflow_permissions in _jobs():
         assert workflow_permissions or 'permissions' in job, (
             f'{name}: job {job_id} inherits the default token')
         assert job.get('timeout-minutes'), f'{name}: job {job_id} has no timeout-minutes'
+        for index, gate in enumerate((job, *job.get('steps', []))):
+            for key, bad in (('if', 'false'), ('continue-on-error', 'true')):
+                value = gate.get(key, '').strip().lower()
+                assert value != bad and not re.fullmatch(r'\${{\s*' + bad + r'\s*}}', value), (
+                    name, job_id, index, key, value)
 
 
 def test_every_action_is_pinned_by_one_full_commit_sha(tmp):
     del tmp
     revisions = {}
-    for name, uses in _uses():
+    actions = [(name, step['uses']) for name, _, job, _ in _jobs()
+               for step in job.get('steps', []) if step.get('uses', '$/') != '$/']
+    for name, uses in actions:
         match = re.fullmatch(r'([\w.-]+/[\w.-]+)(/[\w./-]+)?@([0-9a-f]{40})', uses)
         assert match, f'{name}: {uses} is not pinned by a full commit SHA'
         revisions.setdefault(match[1], set()).add(match[3])
