@@ -61,8 +61,10 @@ def test_workflow_audit_includes_composite_metadata(tmp):
     assert "python - <<'PYTHON'" in actionlint_run, 'generate the wrapper in the step'
     assert 'zizmor --no-progress action.yml .github/workflows/' in _named_run(steps, 'zizmor')
     workflow = _workflow('readme-pin.yml')
-    assert workflow['on']['push'] == {'branches': ['main']}
-    assert workflow['on']['pull_request'] in ('', {}) and 'workflow_dispatch' in workflow['on']
+    on = workflow['on'] if isinstance(workflow['on'], dict) else {}
+    assert on.get('push') == {'branches': ['main']}, 'push must be filtered to main'
+    assert on.get('pull_request') in ('', {}), 'pull_request must be a trigger with no filter'
+    assert 'workflow_dispatch' in on, 'workflow_dispatch must be a trigger'
     step = workflow['jobs']['readme-pin']['steps'][-1]
     local = next(s for s in steps if s.get('uses') == '$/')
     assert step['uses'].split('@')[0] == step['with']['action'] == local['with']['action']
@@ -75,12 +77,10 @@ def test_the_generated_wrapper_mirrors_the_composite_action(tmp):
     heredoc = step.split("python - <<'PYTHON'\n", 1)[1].split('\nPYTHON\n', 1)[0]
     staging = Path(tmp) / 'stage'
     staging.mkdir()
-    (staging / 'action.yml').write_text(
-        (ROOT / 'action.yml').read_text(encoding='utf-8'), encoding='utf-8')
+    (staging / 'action.yml').write_bytes((ROOT / 'action.yml').read_bytes())
     wrapper_dir = Path(tmp) / 'runner-temp'
     wrapper_dir.mkdir()
-    environment = dict(os.environ)
-    environment['RUNNER_TEMP'] = str(wrapper_dir)
+    environment = {**os.environ, 'RUNNER_TEMP': str(wrapper_dir)}
     subprocess.run([sys.executable, '-c', heredoc], cwd=staging,
                    env=environment, check=True, capture_output=True, text=True)
     action = _load(staging / 'action.yml')
