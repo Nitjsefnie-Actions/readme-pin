@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "cells": {
-    "ubuntu-latest / Python 3.15": {
+    "ubuntu-latest-py3.15": {
       "tests/test_conftest.py": [
         11.59,
         14.75,
@@ -22,7 +22,7 @@
         0.9
       ]
     },
-    "macos-latest / Python 3.14": {
+    "macos-latest-py3.14": {
       "tests/test_conftest.py": [
         9.17,
         4.51,
@@ -50,7 +50,7 @@
         0.29
       ]
     },
-    "macos-latest / Python 3.15": {
+    "macos-latest-py3.15": {
       "tests/test_conftest.py": [
         7.04,
         10.84,
@@ -77,7 +77,7 @@
         0.29
       ]
     },
-    "ubuntu-latest / Python 3.14": {
+    "ubuntu-latest-py3.14": {
       "tests/test_conftest.py": [
         11.34,
         15.58,
@@ -99,7 +99,7 @@
         0.37
       ]
     },
-    "windows-latest / Python 3.14": {
+    "windows-latest-py3.14": {
       "tests/test_conftest.py": [
         12.42,
         20.76,
@@ -125,7 +125,7 @@
         0.75
       ]
     },
-    "windows-latest / Python 3.15": {
+    "windows-latest-py3.15": {
       "tests/test_conftest.py": [
         16.14,
         20.37,
