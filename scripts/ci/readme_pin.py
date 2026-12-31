@@ -40,7 +40,11 @@ def verdict(text, action, releases, resolve):
 
 TIMEOUT = 20  # seconds per attempt: 3 calls * (3 * 20 + 15) = 225 s a run
 RETRY_DELAYS = (5, 10)  # seconds before attempts 2 and 3
-TRANSIENT = re.compile(r'HTTP (5\d\d|429)')  # gh prints `HTTP <status>`, bare or after a message
+# gh prints `HTTP <status>`, bare or after a message, and an answer that never came or was cut off
+# as the connection's own error, without the `gh: ` it puts before an answer's message.
+TRANSIENT = re.compile(
+    r'HTTP (5\d\d|429)|'
+    r'^(Get "http|error connecting to \S|read tcp |unexpected EOF|stream error: ).*', re.M)
 
 
 def _gh(endpoint):
@@ -56,8 +60,8 @@ def _gh(endpoint):
             if done.returncode == 0:
                 return json.loads(done.stdout)
             problem = done.stderr.strip()
-            status = TRANSIENT.search(problem)
-            cause = status.group(0) if status else None
+            fault = TRANSIENT.search(problem)
+            cause = fault.group(0) if fault else None
         if delay is None or cause is None:
             tried = f' ({attempt} attempts)' if attempt > 1 else ''
             raise SystemExit(f'cannot read {endpoint}: {problem}{tried}')
