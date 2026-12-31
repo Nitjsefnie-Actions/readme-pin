@@ -7,6 +7,11 @@ install line a README shows, `uses: <owner>/<name>@<sha> # <tag>`, goes stale
 unnoticed. This action reads that line and compares it with the repository's
 published releases instead of leaving the check to a reviewer's memory.
 
+It is for a repository that publishes an action, tags its versions as GitHub
+releases, and shows exactly one `uses:` line of that action in its `README.md`,
+pinned at a full commit SHA with the release's tag as the comment. A README that
+shows `@v1`, or more than one example of its action, cannot pass.
+
 ## Usage
 
 Add one workflow, `.github/workflows/readme-pin.yml`, with one job named
@@ -18,7 +23,7 @@ name: readme-pin
 
 on:
   push:
-    branches: [main]
+    branches: [main, master]
   pull_request:
   workflow_dispatch:
 
@@ -39,16 +44,18 @@ jobs:
           persist-credentials: false
       - uses: Nitjsefnie-Actions/readme-pin@8471671d8ff00e65da6715c28de1dfa5b5b53ed3 # v1.0.4
         with:
-          action: Nitjsefnie-Actions/<self>
+          action: <owner>/<name>
 ```
 
-Replace `<self>` with the repository's own name. The readme-pin line names a
-release of this action; this repository runs the action on its own README, so
-its CI fails once that line falls behind the two newest releases. Pin
-`actions/checkout` at the commit the repository's other workflows use. The file
-is the same in every repository except that checkout pin and its `with:` block.
-It has no path filter: a required check whose workflow did not run is never
-reported and blocks the pull request.
+Replace `<owner>` and `<name>` with the owner and name of the repository that
+publishes your action, as its README's `uses:` line spells them. A default
+branch named neither `main` nor `master` is added to the `branches:` list. The
+readme-pin line names a release of this action; this repository runs the action
+on its own README, so its CI fails once that line falls behind the two newest
+releases.
+
+The workflow has no path filter: a required check whose workflow did not run is
+never reported and blocks the pull request.
 
 Add the `readme-pin` job as a required context in the repository's ruleset: a
 new job blocks a merge only once the ruleset names it.
