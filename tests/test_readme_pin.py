@@ -220,6 +220,9 @@ def _gh_spy(monkeypatch, module, behaviour):
 HANG, OK, BAD_GATEWAY = None, (0, '{"sha": "abc"}'), (1, 'gh: Server Error (HTTP 502)\n')
 TIMED_OUT = "Command '['gh', 'api', 'repos/o/r/commits/v1']' timed out after 20 seconds"
 LATE = 'timed out after 20 s'
+URL = 'Get "https://api.github.com/repos/o/r/commits/v1": '
+RESET = 'read tcp 10.1.0.4:41034->140.82.114.6:443: read: connection reset by peer'
+NO_HOST = 'error connecting to api.github.com'
 
 
 @pytest.mark.parametrize('answers, retried, error', [
@@ -228,12 +231,16 @@ LATE = 'timed out after 20 s'
     ([(1, 'gh: Server Error (HTTP 500)'), (1, 'gh: HTTP 503'), (1, ' gh: HTTP 504\n')],
      ['HTTP 500', 'HTTP 503'], 'gh: HTTP 504 (3 attempts)'),
     ([HANG] * 3, [LATE, LATE], f'{TIMED_OUT} (3 attempts)'),
+    ([(1, f'{NO_HOST}\ncheck your net\n'), (1, URL + RESET), OK], [NO_HOST, URL + RESET], None),
+    ([(1, f'{RESET}\n'), (1, 'unexpected EOF\n'), OK], [RESET, 'unexpected EOF'], None),
+    ([(1, f'{URL}EOF\n'), (1, 'stream error: x\n'), OK], [f'{URL}EOF', 'stream error: x'], None),
+    ([(1, 'please run:  gh auth login\n')], [], 'please run:  gh auth login'),
     ([BAD_GATEWAY, (1, 'gh: Not Found (HTTP 404)')], ['HTTP 502'],
      'gh: Not Found (HTTP 404) (2 attempts)'),
     ([(1, ' gh: No commit found for SHA: v1.500.0 (HTTP 422)\n')], [],
      'gh: No commit found for SHA: v1.500.0 (HTTP 422)'),
-    ([(1, 'gh: Not Found (HTTP 404)')], [], 'gh: Not Found (HTTP 404)')])
-def test_gh_retries_only_a_5xx_a_429_or_a_timeout_twice_and_says_why_each_time(
+    ([(1, 'gh: error connecting to x (HTTP 403)')], [], 'gh: error connecting to x (HTTP 403)')])
+def test_gh_retries_only_a_transient_failure_twice_and_says_why_each_time(
         monkeypatch, capsys, answers, retried, error):
     module, queue = _load(), iter(answers)
 

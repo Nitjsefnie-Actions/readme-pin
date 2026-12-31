@@ -81,12 +81,14 @@ new job blocks a merge only once the ruleset names it.
 - A pass prints `README.md pins <tag>` and exits 0. Every failure prints its
   message on stderr and exits 1, including a `gh api` call that exits nonzero
   (`cannot read <endpoint>: <gh's stderr>`) or runs past its 20-second limit.
-  A call gh reports as HTTP 5xx or 429, or one past that limit, is
-  made up to three times, 5 and then 10 seconds apart, and a failure after a
-  retry ends its message with `(<n> attempts)`. Any other status and a missing
-  `gh` fail at once. Each attempt that is retried prints
+  A call gh reports as HTTP 5xx or 429, one whose connection fails before or
+  during the answer (a DNS failure, a reset, an unexpected EOF), or one past
+  that limit, is made up to three times, 5 and then 10 seconds apart, and a
+  failure after a retry ends its message with `(<n> attempts)`. Any other
+  status and a missing `gh` fail at once. Each attempt that is retried prints
   `attempt <n> of 3 to read <endpoint> failed (<cause>); retrying in <s> s` on
-  stderr, the cause being `HTTP <status>` or `timed out after 20 s`.
+  stderr, the cause being `HTTP <status>`, gh's line naming the connection
+  fault, or `timed out after 20 s`.
 - A run makes at most three calls (the releases, then two tags), so their worst
   case, pauses included, is about 225 seconds: a job with `timeout-minutes: 5`
   ends with the action's verdict whenever its set-up and checkout take under
