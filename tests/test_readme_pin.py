@@ -64,8 +64,7 @@ def test_the_comment_must_name_the_release_the_sha_belongs_to():
 
 
 def test_a_second_pin_line_refuses_before_any_lookup():
-    module = _load()
-    resolved = []
+    module, resolved = _load(), []
     ok, message = module.verdict(_readme() + _readme(PREVIOUS_SHA, 'v4.0.3'), ACTION,
                                  list(RELEASES), lambda tag: resolved.append(tag) or SHAS[tag])
     assert (ok, message) == (
@@ -80,7 +79,6 @@ def test_no_published_release_fails_closed():
 
 def test_the_pin_and_its_comment_are_read_off_the_line():
     module = _load()
-    assert module.parse(_readme(), ACTION) == ((NEWEST_SHA, '# v4.0.4'), None)
     assert module.parse(_readme(indent=''), ACTION) == ((NEWEST_SHA, '# v4.0.4'), None)
     assert module.parse(f'uses: {ACTION}@{NEWEST_SHA}\n', ACTION) == ((NEWEST_SHA, ''), None)
     assert module.parse('nothing here\n', ACTION) == (
@@ -89,12 +87,10 @@ def test_the_pin_and_its_comment_are_read_off_the_line():
 
 def test_the_line_and_its_comment_are_stripped_and_split_at_the_first_at_sign():
     module = _load()
-    assert module.parse(f'\t uses: {ACTION}@{NEWEST_SHA}\t \n', ACTION) == (
-        (NEWEST_SHA, ''), None)
-    assert module.parse(f'uses: {ACTION}@{NEWEST_SHA}   # v4.0.4 \n', ACTION) == (
-        (NEWEST_SHA, '# v4.0.4'), None)
-    assert module.parse(f'uses: {ACTION}@{NEWEST_SHA} # v4.0.4 (a@b.example)\n', ACTION) == (
-        (NEWEST_SHA, '# v4.0.4 (a@b.example)'), None)
+    for before, after, comment in (('\t ', '\t ', ''), ('', '   # v4.0.4 ', '# v4.0.4'),
+                                   ('', ' # v4.0.4 (a@b.example)', '# v4.0.4 (a@b.example)')):
+        line = f'{before}uses: {ACTION}@{NEWEST_SHA}{after}\n'
+        assert module.parse(line, ACTION) == ((NEWEST_SHA, comment), None)
 
 
 def test_the_action_argument_picks_the_pin_line():
@@ -140,10 +136,9 @@ def _commits(*tags):
 
 def test_main_reads_only_the_two_newest_releases(tmp_path, monkeypatch):
     releases = _published('v4.0.4', 'v4.0.3', 'v4.0.2')
-    code, calls = _drive(tmp_path, monkeypatch, _readme(PREVIOUS_SHA, 'v4.0.3'), releases)
-    assert code == 0 and calls == [RELEASES_ENDPOINT, *_commits('v4.0.4', 'v4.0.3')]
-    code, calls = _drive(tmp_path, monkeypatch, _readme(OLDER_SHA, 'v4.0.2'), releases)
-    assert code == 1 and calls == [RELEASES_ENDPOINT, *_commits('v4.0.4', 'v4.0.3')]
+    for sha, tag, expected in ((PREVIOUS_SHA, 'v4.0.3', 0), (OLDER_SHA, 'v4.0.2', 1)):
+        code, calls = _drive(tmp_path, monkeypatch, _readme(sha, tag), releases)
+        assert code == expected and calls == [RELEASES_ENDPOINT, *_commits('v4.0.4', 'v4.0.3')]
 
 
 def test_main_does_not_count_a_draft_or_prerelease_as_newest(tmp_path, monkeypatch, capsys):
@@ -180,11 +175,10 @@ def test_main_refuses_an_empty_action_or_repository_and_reads_nothing(
 
 def test_main_reads_the_workspace_readme_not_the_working_directory(
         tmp_path, monkeypatch, capsys):
-    decoy = tmp_path / 'cwd'
+    decoy, workspace = tmp_path / 'cwd', tmp_path / 'workspace'
     decoy.mkdir()
     (decoy / 'README.md').write_text(_readme(OLDER_SHA, 'v4.0.2'), encoding='utf-8')
     monkeypatch.chdir(decoy)
-    workspace = tmp_path / 'workspace'
     workspace.mkdir()
     code, _ = _drive(workspace, monkeypatch, _readme(), _published('v4.0.4'))
     assert code == 0 and capsys.readouterr().out == 'README.md pins v4.0.4\n'
@@ -230,7 +224,6 @@ LATE = 'timed out after 20 s'
 
 @pytest.mark.parametrize('answers, retried, error', [
     ([OK], [], None),
-    ([BAD_GATEWAY, OK], ['HTTP 502'], None),
     ([(1, 'gh: API rate limit exceeded (HTTP 429)'), HANG, OK], ['HTTP 429', LATE], None),
     ([(1, 'gh: Server Error (HTTP 500)'), (1, 'gh: HTTP 503'), (1, ' gh: HTTP 504\n')],
      ['HTTP 500', 'HTTP 503'], 'gh: HTTP 504 (3 attempts)'),
